@@ -14,6 +14,7 @@ Notes, links and reminders, as ordinary files on your phone. A Material You note
 - Search with `tag:`, `folder:`, `title:`, `is:todo`, `is:pinned`, "exact words" and a minus to leave things out, and sort by date or name
 - Find and replace in a note, an outline of its headings, word counts, callouts and ==highlights==
 - Reading and writing views, a formatting bar, undo and redo, tables and code blocks
+- Templates: any note in the `Templates` folder can start a new one, with `{{date}}`, `{{day}}`, `{{time}}` and `{{title}}` filled in. One called `Today` starts each new day's note
 - A note for today, a trash you can restore from, and two panes on a tablet
 - Import a folder of Markdown files, such as an Obsidian vault, keeping its subfolders
 - Share text from any app to make a note of it

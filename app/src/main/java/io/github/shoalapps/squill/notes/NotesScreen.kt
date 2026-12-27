@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -99,6 +100,7 @@ private sealed interface Ask {
     data class Colour(val paths: Set<String>, val current: String?) : Ask
     data class Move(val paths: Set<String>, val current: String) : Ask
     data object Sort : Ask
+    data object Template : Ask
 }
 
 @Composable
@@ -264,6 +266,7 @@ fun NotesScreen(
                 )
                 DropdownMenu(newMenu, { newMenu = false }) {
                     DropdownMenuItem({ Text("New note") }, onClick = { newMenu = false; vm.create(folder, "Untitled") { onOpen(it.path) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_note), null) })
+                    DropdownMenuItem({ Text("From a template") }, onClick = { newMenu = false; ask = Ask.Template }, leadingIcon = { Icon(painterResource(R.drawable.ic_note), null) })
                     DropdownMenuItem({ Text("New checklist") }, onClick = { newMenu = false; vm.create(folder, "Checklist", "- [ ] ") { onOpen(it.path) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_checklist), null) })
                     DropdownMenuItem({ Text("New drawing") }, onClick = { newMenu = false; vm.createSketch(folder, "Drawing") { onOpen(it) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_brush), null) })
                     DropdownMenuItem({ Text("New painting") }, onClick = { newMenu = false; vm.createPainting(folder, "Painting") { onOpen(it) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_palette), null) })
@@ -387,6 +390,11 @@ fun NotesScreen(
         is Ask.RenameNote -> NameDialog("Rename note", a.note.title, onDismiss = { ask = null }) { vm.move(a.note.path, a.note.folder, it); ask = null; chosen = emptySet() }
         is Ask.Colour -> ColourDialog(a.current, onDismiss = { ask = null }) { vm.colourAll(a.paths, it); ask = null; chosen = emptySet() }
         is Ask.Move -> FolderPicker(library.folders, a.current, onDismiss = { ask = null }) { vm.moveAll(a.paths, it); ask = null; chosen = emptySet() }
+        Ask.Template -> TemplateDialog(
+            library.templates, onDismiss = { ask = null },
+            onPick = { path -> ask = null; onBeforeChange(path); vm.createFrom(path, folder) { onOpen(it.path) } },
+            onStarter = { ask = null; vm.create(Templates.FOLDER, "Meeting", Templates.STARTER) { onOpen(it.path) } },
+        )
         Ask.Sort -> AlertDialog(
             onDismissRequest = { ask = null },
             title = { Text("Sort notes") },
@@ -404,6 +412,23 @@ fun NotesScreen(
         null -> Unit
     }
 }
+
+/** Which template to start a note from, and what a template is. */
+@Composable
+private fun TemplateDialog(templates: List<NoteInfo>, onDismiss: () -> Unit, onPick: (String) -> Unit, onStarter: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Start from a template") },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            templates.forEach { t ->
+                TextButton(onClick = { onPick(t.note.path) }, modifier = Modifier.fillMaxWidth()) { Text(t.note.title, modifier = Modifier.fillMaxWidth()) }
+            }
+            Text("Any note in the ${Templates.FOLDER} folder is a template. {{date}}, {{day}}, {{time}} and {{title}} are filled in for you. One called Today starts each new day's note.", style = MaterialTheme.typography.bodySmall)
+        }
+    },
+    confirmButton = { if (templates.isEmpty()) TextButton(onClick = onStarter) { Text("Make a first template") } else TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = if (templates.isEmpty()) ({ TextButton(onClick = onDismiss) { Text("Cancel") } }) else null,
+)
 
 private val pathsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.MutableState<Set<String>>, String>(
     // A huge selection is let go when the screen is rebuilt, as Android limits how much can be kept.

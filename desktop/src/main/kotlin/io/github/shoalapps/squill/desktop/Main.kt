@@ -101,7 +101,9 @@ import io.github.shoalapps.squill.notes.Links
 import io.github.shoalapps.squill.notes.NoteSearch
 import io.github.shoalapps.squill.notes.NoteSort
 import io.github.shoalapps.squill.notes.NoteStats
+import io.github.shoalapps.squill.notes.Templates
 import io.github.shoalapps.squill.notes.TextFind
+import io.github.shoalapps.squill.notes.templates
 import io.github.shoalapps.squill.notes.WebPage
 import io.github.shoalapps.squill.notes.NotesFolder
 import io.github.shoalapps.squill.notes.WindowPlace
@@ -203,6 +205,7 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
             var searchAsks by remember { mutableStateOf(0) }
             var switching by remember { mutableStateOf(false) }
             var shortcuts by remember { mutableStateOf(false) }
+            var templating by remember { mutableStateOf(false) }
             val editor = remember { OpenEditor() }
             fun show(path: String) { page = Page.NOTES; open = path }
             fun importFile() {
@@ -215,6 +218,8 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
                 when (command) {
                     Command.GO_TO -> switching = !switching
                     Command.NEW_NOTE -> model.create(folder, "Untitled") { show(it.path) }
+                    // The template itself may be what's being written.
+                    Command.TEMPLATE -> { editor.run?.invoke(Command.SAVE); templating = true }
                     Command.TODAY -> model.today { show(it.path) }
                     Command.SEARCH -> { page = Page.NOTES; searchAsks++ }
                     Command.IMPORT -> importFile()
@@ -241,7 +246,7 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
                     Page.entries.forEach { p -> NavigationRailItem(page == p, { page = p }, icon = { Text(when (p) { Page.NOTES -> "✎"; Page.GRAPH -> "◉"; Page.REMINDERS -> "◷"; Page.DEVICES -> "⇄"; Page.TRASH -> "⌫" }) }, label = { Text(p.label) }) }
                 }
                 when (page) {
-                    Page.NOTES -> NotesPage(model, library, open, folder, { folder = it }, searchAsks, editor, ::importFile) { open = it }
+                    Page.NOTES -> NotesPage(model, library, open, folder, { folder = it }, searchAsks, editor, ::importFile, { run(Command.TEMPLATE) }) { open = it }
                     Page.GRAPH -> GraphPane(library, { node ->
                         val path = node.path
                         page = Page.NOTES
@@ -276,6 +281,11 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
                     }
                 }) { switching = false }
             }
+            if (templating) TemplateDialog(
+                library.templates,
+                onPick = { path -> templating = false; model.createFrom(path, folder) { show(it.path) } },
+                onStarter = { templating = false; model.create(Templates.FOLDER, "Meeting", Templates.STARTER) { show(it.path) } },
+            ) { templating = false }
             if (shortcuts) ShortcutSheet { shortcuts = false }
             problem?.let { message ->
                 AlertDialog(onDismissRequest = { model.clearProblem() }, title = { Text("Something went wrong") }, text = { Text(message) }, confirmButton = { TextButton(onClick = { model.clearProblem() }) { Text("OK") } })
@@ -287,7 +297,7 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NotesPage(
-    model: Model, library: Library, open: String?, folder: String, onFolder: (String) -> Unit, searchAsks: Int, editor: OpenEditor, onImport: () -> Unit, onOpen: (String?) -> Unit,
+    model: Model, library: Library, open: String?, folder: String, onFolder: (String) -> Unit, searchAsks: Int, editor: OpenEditor, onImport: () -> Unit, onTemplate: () -> Unit, onOpen: (String?) -> Unit,
 ) {
     var sort by remember { mutableStateOf(NoteSort.NEWEST) }
     val searchBox = remember { FocusRequester() }
@@ -355,6 +365,7 @@ private fun NotesPage(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { sort = NoteSort.entries[(sort.ordinal + 1) % NoteSort.entries.size] }, modifier = Modifier.semantics { contentDescription = "Sort notes" }) { Text(sort.label) }
+                TextButton(onClick = onTemplate, modifier = Modifier.semantics { contentDescription = "New note from a template" }) { Text("Template") }
                 if (selecting) TextButton(onClick = ::stop, modifier = Modifier.semantics { contentDescription = "Stop selecting" }) { Text("Done") }
                 else if (order.isNotEmpty()) TextButton(onClick = { selecting = true }) { Text("Select") }
             }
