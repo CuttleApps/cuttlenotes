@@ -55,15 +55,20 @@ def match(label, starts, screen=None):
 
 def find(label, starts=False, wait=20):
     end = time.time() + wait
+    boxes = 0
     while True:
         screen = nodes()
         # A busy emulator makes other apps, such as its home screen, ask whether to wait for them.
+        # One that keeps asking is closed, and there is a limit, so this can't go on for ever.
         stuck = [t for t, _, _, _ in screen if t.endswith("isn't responding")]
-        if stuck and not stuck[0].startswith(("CuttleNotes", "Squill")):
-            left, top, right, bottom = next(b for t, _, _, b in screen if t == "Wait")
-            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        if stuck and boxes < 6 and not stuck[0].startswith(("CuttleNotes", "Squill")):
+            boxes += 1
+            answer = "Wait" if boxes < 3 else "Close app"
+            print(f"{stuck[0]}: {answer}", flush=True)
+            for left, top, right, bottom in [b for t, _, _, b in screen if t == answer][:1]:
+                shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
             time.sleep(3)
-            end += 10
+            end = time.time() + wait
             continue
         found = match(label, starts, screen)
         if found:

@@ -3,7 +3,7 @@ name: Build desktop app
 on:
   push:
     branches: [main]
-    paths: ['core/**', 'desktop/**', 'build.gradle.kts', 'settings.gradle.kts', '.github/workflows/desktop.yml']
+    paths: ['core/**', 'desktop/**', 'shared/**', 'build.gradle.kts', 'settings.gradle.kts', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
