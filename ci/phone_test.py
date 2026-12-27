@@ -396,7 +396,7 @@ def main():
         time.sleep(1)
         shot(f"settings_{i + 2}")
     expect(match("Privacy", False), "the end of the settings is in reach")
-    restart()
+    tap("Back")
     tap("Settings")
     scroll_to("Add widget to home screen")
     tap("Add widget to home screen")
