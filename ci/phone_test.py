@@ -184,6 +184,13 @@ def main():
     adb("wait-for-device", timeout=120)
     adb("logcat", "-c")
     shell("settings put secure show_ime_with_hard_keyboard 0")
+    # A slow home screen's "isn't responding" box can come up just as something is tapped, and take the tap.
+    # The setting is read at the next change of configuration, which turning the screen is.
+    shell("settings put global hide_error_dialogs 1")
+    shell("settings put system accelerometer_rotation 0; settings put system user_rotation 1")
+    time.sleep(3)
+    shell("settings put system user_rotation 0")
+    time.sleep(3)
 
     # The old version, with something of every kind in it.
     adb("install", old, check=True)
