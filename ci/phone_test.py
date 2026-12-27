@@ -372,7 +372,9 @@ def main():
     tap("Settings")
     find("Support Cuttle Apps")
     done("settings")
-    for i in range(3):
+    for i in range(8):
+        if match("Privacy", False):
+            break
         shell("input swipe 500 1700 500 500 400")
         time.sleep(1)
         shot(f"settings_{i + 2}")

@@ -51,10 +51,10 @@ internal fun between(order: List<String>, from: String?, to: String): Set<String
     return if (end < 0) emptySet() else order.subList(minOf(start, end), maxOf(start, end) + 1).toSet()
 }
 
-/** What can be done to everything selected, above the list. */
+/** What can be done to everything selected. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SelectionBar(count: Int, all: Boolean, pin: Boolean?, onAll: () -> Unit, onMove: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {
+internal fun SelectionBar(count: Int, all: Boolean, pin: Boolean?, onAll: () -> Unit, onMove: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(color = c.secondaryContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
@@ -70,7 +70,6 @@ internal fun SelectionBar(count: Int, all: Boolean, pin: Boolean?, onAll: () -> 
                     if (pin != null) Act(if (pin) "Pin" else "Unpin", if (pin) "Pin selected" else "Unpin selected", onPin)
                     Act("Delete", "Delete selected", onDelete)
                 }
-                Act("Done", "Stop selecting", onDone)
             }
         }
     }

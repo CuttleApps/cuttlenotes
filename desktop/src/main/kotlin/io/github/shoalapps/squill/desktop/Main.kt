@@ -345,22 +345,7 @@ private fun NotesPage(
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(320.dp).fillMaxHeight().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search, or try tag: or folder:") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(searchBox).semantics { contentDescription = "Search your notes" })
-            if (selecting) {
-                val some = notes.map { it.note }.filter { it.path in selected }
-                val pin = if (some.isEmpty()) null else some.any { !it.pinned }
-                SelectionBar(
-                    selected.size, all = selected.isNotEmpty() && selected.size == order.size, pin = pin,
-                    onAll = { chosen = if (selected.size == order.size) emptySet() else order.toSet() },
-                    onMove = { moving = true },
-                    onPin = { model.pinAll(some.map { it.path }, pin == true); stop() },
-                    onDelete = {
-                        val paths = selected
-                        stop()
-                        afterClosing(paths) { model.trashAll(paths) { binned = it } }
-                    },
-                    onDone = ::stop,
-                )
-            } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { model.create(folder, "Untitled") { onOpen(it.path) } }) { Text("New note") }
                 OutlinedButton(onClick = { asking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Folder", maxLines = 1) }
                 OutlinedButton(onClick = onImport, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Import", maxLines = 1) }
@@ -370,7 +355,8 @@ private fun NotesPage(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { sort = NoteSort.entries[(sort.ordinal + 1) % NoteSort.entries.size] }, modifier = Modifier.semantics { contentDescription = "Sort notes" }) { Text(sort.label) }
-                if (!selecting && order.isNotEmpty()) TextButton(onClick = { selecting = true }) { Text("Select") }
+                if (selecting) TextButton(onClick = ::stop, modifier = Modifier.semantics { contentDescription = "Stop selecting" }) { Text("Done") }
+                else if (order.isNotEmpty()) TextButton(onClick = { selecting = true }) { Text("Select") }
             }
             if (folder.isNotEmpty() && !searching) TextButton(onClick = { onFolder(folder.substringBeforeLast('/', "")) }) { Text("← " + folder.substringBeforeLast('/', "All notes").ifEmpty { "All notes" }) }
             LazyColumn(Modifier.weight(1f).watchKeys(keys)) {
@@ -388,6 +374,22 @@ private fun NotesPage(
                 others("Drawings", drawings, { it.path }, { it.title })
                 others("Paintings", artworks, { it.path }, { it.title })
                 others("Presentations", presentations, { it.path }, { it.title })
+            }
+            // Below the list, so that the list stays still under the mouse when selecting starts.
+            if (selecting) {
+                val some = notes.map { it.note }.filter { it.path in selected }
+                val pin = if (some.isEmpty()) null else some.any { !it.pinned }
+                SelectionBar(
+                    selected.size, all = selected.isNotEmpty() && selected.size == order.size, pin = pin,
+                    onAll = { chosen = if (selected.size == order.size) emptySet() else order.toSet() },
+                    onMove = { moving = true },
+                    onPin = { model.pinAll(some.map { it.path }, pin == true); stop() },
+                    onDelete = {
+                        val paths = selected
+                        stop()
+                        afterClosing(paths) { model.trashAll(paths) { binned = it } }
+                    },
+                )
             }
             if (binned.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash", Modifier.weight(1f))
