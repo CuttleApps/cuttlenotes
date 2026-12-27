@@ -102,6 +102,15 @@ def graph_links():
     return int(re.search(r"and (\d+) links", find("Graph of", starts=True)[1]).group(1))
 
 
+def links_become(right, wait):
+    end = time.time() + wait
+    while not right(graph_links()):
+        if time.time() > end:
+            return False
+        time.sleep(.5)
+    return True
+
+
 def hide_keyboard():
     # Back leaves the screen instead when there's no keyboard to hide.
     if "mInputShown=true" in shell("dumpsys input_method"):
@@ -184,6 +193,13 @@ def main():
     adb("wait-for-device", timeout=120)
     adb("logcat", "-c")
     shell("settings put secure show_ime_with_hard_keyboard 0")
+    # A slow home screen's "isn't responding" box can come up just as something is tapped, and take the tap.
+    # The setting is read at the next change of configuration, such as dark mode. Turning the screen would do too,
+    # but a slow emulator can be left on its side, where the app shows two panes.
+    shell("settings put global hide_error_dialogs 1")
+    for night in ("yes", "no"):
+        shell(f"cmd uimode night {night}")
+        time.sleep(3)
 
     # The old version, with something of every kind in it.
     adb("install", old, check=True)
@@ -321,14 +337,15 @@ def main():
     cuts = [(left + 150, y, right - 150, y) for y in range(top + 200, bottom - 100, 150)] + [(x, top + 40, x, bottom - 40) for x in range(left + 150, right - 100, 150)]
     for cut in cuts:
         shell("input swipe %d %d %d %d 500" % cut)
-        time.sleep(1.5)
-        if graph_links() < links:
+        # The graph can take a moment to show a cut. Swiping again too soon cuts a second link, and Undo is for the last cut.
+        if links_become(lambda n: n < links, 4):
             break
-    expect(graph_links() < links, "swiping across a tentacle cuts a link")
-    shot("cut")
+    left_over = graph_links()
+    expect(left_over < links, "swiping across a tentacle cuts a link")
+    # Undo is offered for ten seconds, so the picture comes after.
     tap("Undo")
-    time.sleep(1.5)
-    expect(graph_links() == links, "undo puts the link back")
+    back = links_become(lambda n: n == links, 10)
+    expect(back, f"undo puts the link back: {links} links, then {left_over}, then {graph_links()}")
     done("cutting links in the graph")
 
     restart()
@@ -369,6 +386,17 @@ def main():
     shell("cmd statusbar collapse")
 
     launch()
+    tap("Settings")
+    find("Support Cuttle Apps")
+    done("settings")
+    for i in range(8):
+        if match("Privacy", False):
+            break
+        shell("input swipe 500 1700 500 500 400")
+        time.sleep(1)
+        shot(f"settings_{i + 2}")
+    expect(match("Privacy", False), "the end of the settings is in reach")
+    tap("Back")
     tap("Settings")
     scroll_to("Add widget to home screen")
     tap("Add widget to home screen")

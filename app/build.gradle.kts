@@ -68,6 +68,8 @@ android {
 
 dependencies {
     implementation("io.github.shoalapps.common:shoal-ui:" + rootProject.file("shoal-common.version").readText().trim())
+    // The settings tiles every Cuttle app uses. Its picture loader is only for round avatars, which aren't used here.
+    implementation("io.github.shoalapps.common:shoal-expressive:" + rootProject.file("shoal-common.version").readText().trim()) { exclude(group = "io.coil-kt.coil3") }
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     // Material 3 Expressive: its motion, shapes and loading indicators, like the other Shoal apps.

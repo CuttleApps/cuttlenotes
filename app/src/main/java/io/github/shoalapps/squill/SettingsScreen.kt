@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 
 package io.github.shoalapps.squill
 
@@ -11,16 +11,16 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,10 +28,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -54,6 +56,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.shoalapps.squill.paint.frozen
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.shoalapps.common.expressive.SettingsLink
+import io.github.shoalapps.common.expressive.SettingsSection
+import io.github.shoalapps.common.expressive.SettingsTile
+import io.github.shoalapps.common.expressive.SettingsToggle
 import io.github.shoalapps.common.ui.SupportCard
 
 private fun open(context: Context, url: String) {
@@ -199,24 +205,22 @@ fun SettingsScreen(notes: io.github.shoalapps.squill.notes.NotesViewModel, onBac
                 onDonateLabel = "Donate on Liberapay",
                 heartIcon = Icons.Default.Favorite,
             ) { open(context, "https://liberapay.com/ShoalApps") }
-            ListItem(
-                headlineContent = { Text("Snooze for") },
-                supportingContent = {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Prefs.SNOOZE_CHOICES.forEach { minutes ->
-                            FilterChip(
-                                selected = snooze == minutes,
-                                onClick = { snooze = minutes; Prefs.setSnoozeMinutes(context, minutes) },
-                                label = { Text("$minutes min") },
-                            )
+            Group("Reminders") {
+                add { shapes ->
+                    SettingsTile(shapes) {
+                        Text("Snooze for", style = MaterialTheme.typography.bodyLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Prefs.SNOOZE_CHOICES.forEach { minutes ->
+                                FilterChip(
+                                    selected = snooze == minutes,
+                                    onClick = { snooze = minutes; Prefs.setSnoozeMinutes(context, minutes) },
+                                    label = { Text("$minutes min") },
+                                )
+                            }
                         }
                     }
-                },
-            )
-            ListItem(
-                headlineContent = { Text("Sound and vibration") },
-                supportingContent = { Text("Choose how reminders ring") },
-                modifier = Modifier.clickable {
+                }
+                link("Sound and vibration", "Choose how reminders ring") {
                     runCatching {
                         context.startActivity(
                             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -224,81 +228,65 @@ fun SettingsScreen(notes: io.github.shoalapps.squill.notes.NotesViewModel, onBac
                                 .putExtra(Settings.EXTRA_CHANNEL_ID, AlarmReceiver.CHANNEL),
                         )
                     }
-                },
-            )
-            ListItem(
-                headlineContent = { Text("Add widget to home screen") },
-                supportingContent = { Text("Your next reminders, and a button to jot one down") },
-                modifier = Modifier.clickable {
+                }
+                link("Add widget to home screen", "Your next reminders, and a button to jot one down") {
                     val widgets = context.getSystemService(AppWidgetManager::class.java)
                     if (widgets.isRequestPinAppWidgetSupported) widgets.requestPinAppWidget(ComponentName(context, SquillWidgetReceiver::class.java), null, null)
                     else toast("Add it from your home screen's widget list")
-                },
-            )
-            ListItem(
-                headlineContent = { Text("Take the tour") },
-                supportingContent = { Text("What each part of CuttleNotes does") },
-                modifier = Modifier.clickable(onClick = onTour),
-            )
-            PlaceRow(notes, askFolder, onAsked)
-            EncryptRow(notes)
-            SyncRow(notes)
-            ListItem(
-                headlineContent = { Text("Back up notes") },
-                supportingContent = { Text("Save them all as a zip of Markdown files, which any Markdown app can open. Uninstalling CuttleNotes deletes them otherwise.") },
-                modifier = Modifier.clickable { backupNotes.launch("squill-notes.zip") },
-            )
-            ListItem(
-                headlineContent = { Text("Restore notes") },
-                supportingContent = { Text("Adds the notes in a zip beside what's here. Nothing is overwritten.") },
-                modifier = Modifier.clickable { restoreNotes.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Google Keep") },
-                supportingContent = { Text("Download your Keep notes as a zip from Google Takeout, then open it here") },
-                modifier = Modifier.clickable { importKeep.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Notion") },
-                supportingContent = { Text("Export as Markdown & CSV from Notion, then open the zip here") },
-                modifier = Modifier.clickable { importNotion.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Evernote") },
-                supportingContent = { Text("Open your exported .enex files. Each file becomes a folder of notes.") },
-                modifier = Modifier.clickable { importEvernote.launch(arrayOf("application/enex", "application/x-evernote", "application/xml", "text/xml", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Import a folder of notes") },
-                supportingContent = { Text("Copies the Markdown files from a folder, such as an Obsidian vault, keeping its subfolders") },
-                modifier = Modifier.clickable { runCatching { importFolder.launch(null) } },
-            )
-            ListItem(
-                headlineContent = { Text("Back up reminders") },
-                supportingContent = { Text("Save them to a file you choose. Uninstalling CuttleNotes deletes them otherwise.") },
-                modifier = Modifier.clickable { backup.launch("squill-backup.json") },
-            )
-            ListItem(
-                headlineContent = { Text("Restore a backup") },
-                supportingContent = { Text("Adds the reminders in a backup file to your list") },
-                modifier = Modifier.clickable { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-            )
-            ListItem(
-                headlineContent = { Text("Check for updates") },
-                supportingContent = { Text("Opens Cuttle Apps (formerly Shoal) if you have it, or the releases page") },
-                modifier = Modifier.clickable { ShoalManager.checkForUpdates(context) },
-            )
-            ListItem(
-                headlineContent = { Text("Source code") },
-                supportingContent = { Text("Free software under the GPL-3.0") },
-                modifier = Modifier.clickable { open(context, "https://github.com/${context.getString(R.string.github_owner)}/squill") },
-            )
-            ListItem(
-                headlineContent = { Text("Privacy") },
-                supportingContent = { Text("Everything stays on your devices. No account, no cloud and no tracking. CuttleNotes only connects to a computer you pair it with.") },
-                modifier = Modifier.clickable { open(context, "https://${context.getString(R.string.github_owner)}.github.io/privacy.html") },
-            )
+                }
+            }
+            val encrypted by notes.encrypted.collectAsState()
+            Group("Your notes") {
+                add { shapes -> PlaceRow(notes, shapes, askFolder, onAsked) }
+                add { shapes -> EncryptRow(notes, shapes) }
+                if (encrypted) link("Lock now", null) { notes.lockAll() }
+            }
+            SyncGroup(notes)
+            Group("Backups") {
+                link("Back up notes", "Save them all as a zip of Markdown files, which any Markdown app can open. Uninstalling CuttleNotes deletes them otherwise.") { backupNotes.launch("squill-notes.zip") }
+                link("Restore notes", "Adds the notes in a zip beside what's here. Nothing is overwritten.") { restoreNotes.launch(ZIPS) }
+                link("Back up reminders", "Save them to a file you choose. Uninstalling CuttleNotes deletes them otherwise.") { backup.launch("squill-backup.json") }
+                link("Restore reminders", "Adds the reminders in a backup file to your list") { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            }
+            Group("Bring in notes") {
+                link("Google Keep", "Download your Keep notes as a zip from Google Takeout, then open it here") { importKeep.launch(ZIPS) }
+                link("Notion", "Export as Markdown & CSV from Notion, then open the zip here") { importNotion.launch(ZIPS) }
+                link("Evernote", "Open your exported .enex files. Each file becomes a folder of notes.") {
+                    importEvernote.launch(arrayOf("application/enex", "application/x-evernote", "application/xml", "text/xml", "application/octet-stream"))
+                }
+                link("Import a folder of notes", "Copies the Markdown files from a folder, such as an Obsidian vault, keeping its subfolders") { runCatching { importFolder.launch(null) } }
+            }
+            Group("About") {
+                link("Take the tour", "What each part of CuttleNotes does", onTour)
+                link("Check for updates", "Opens Cuttle Apps (formerly Shoal) if you have it, or the releases page") { ShoalManager.checkForUpdates(context) }
+                link("Source code", "Free software under the GPL-3.0") { open(context, "https://github.com/${context.getString(R.string.github_owner)}/squill") }
+                link("Privacy", "Everything stays on your devices. No account, no cloud and no tracking. CuttleNotes only connects to a computer you pair it with.") {
+                    open(context, "https://${context.getString(R.string.github_owner)}.github.io/privacy.html")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+private val ZIPS = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+private typealias Tile = @Composable (ListItemShapes) -> Unit
+
+private fun MutableList<Tile>.link(title: String, body: String?, onClick: () -> Unit) {
+    add { shapes -> SettingsLink(title, body, shapes, onClick = onClick) }
+}
+
+/**
+ * A titled group of the tiles every Cuttle app uses. The shared library's own group is for lists that forget what's scrolled away,
+ * and here that could close a dialog in the middle of moving or encrypting notes.
+ */
+@Composable
+private fun Group(title: String, build: MutableList<Tile>.() -> Unit) {
+    val tiles = buildList(build)
+    SettingsSection(title)
+    tiles.forEachIndexed { i, tile ->
+        Box(Modifier.padding(horizontal = 16.dp, vertical = ListItemDefaults.SegmentedGap / 2)) { tile(ListItemDefaults.segmentedShapes(i, tiles.size)) }
     }
 }
 
@@ -317,7 +305,7 @@ internal fun sharedNotes() = io.github.shoalapps.squill.notes.NotesFolder.inside
 
 /** Private to CuttleNotes, or an ordinary folder other apps can open. */
 @Composable
-private fun PlaceRow(notes: io.github.shoalapps.squill.notes.NotesViewModel, askFolder: Boolean, onAsked: () -> Unit) {
+private fun PlaceRow(notes: io.github.shoalapps.squill.notes.NotesViewModel, shapes: ListItemShapes, askFolder: Boolean, onAsked: () -> Unit) {
     val context = LocalContext.current
     val isPrivate = notes.root == notes.privateRoot
     var choosing by remember { mutableStateOf(askFolder) }
@@ -346,11 +334,11 @@ private fun PlaceRow(notes: io.github.shoalapps.squill.notes.NotesViewModel, ask
             if (canUseSharedFolder(context)) { waitingForAccess = false; sharedNotes().let { moveTo(it, it.path) } }
         }
     }
-    ListItem(
-        headlineContent = { Text("Where your notes live") },
-        supportingContent = { Text(if (isPrivate) "Private: only CuttleNotes can reach them" else io.github.shoalapps.squill.notes.NotesPlace.of(notes.root, notes.privateRoot) + ". Other apps can see them") },
-        modifier = Modifier.clickable { choosing = true },
-    )
+    SettingsLink(
+        "Where your notes live",
+        if (isPrivate) "Private: only CuttleNotes can reach them" else io.github.shoalapps.squill.notes.NotesPlace.of(notes.root, notes.privateRoot) + ". Other apps can see them",
+        shapes,
+    ) { choosing = true }
     if (choosing) androidx.compose.material3.AlertDialog(
         onDismissRequest = { choosing = false; onAsked() },
         title = { Text("Where your notes live") },
@@ -372,20 +360,16 @@ private fun PlaceRow(notes: io.github.shoalapps.squill.notes.NotesViewModel, ask
 
 /** Encrypting every note under a password, or taking that off again. */
 @Composable
-private fun EncryptRow(notes: io.github.shoalapps.squill.notes.NotesViewModel) {
+private fun EncryptRow(notes: io.github.shoalapps.squill.notes.NotesViewModel, shapes: ListItemShapes) {
     val encrypted by notes.encrypted.collectAsState()
     var asking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
-    ListItem(
-        headlineContent = { Text("Encrypt all notes") },
-        supportingContent = { Text(if (encrypted) "On. CuttleNotes asks for your password when it opens, and locks after five minutes away" else "Off. Ask for a password to open your notes, drawings and everything else") },
-        trailingContent = { androidx.compose.material3.Switch(encrypted, { failure = null; asking = true }) },
-    )
-    if (encrypted) ListItem(
-        headlineContent = { Text("Lock now") },
-        modifier = Modifier.clickable { notes.lockAll() },
-    )
+    SettingsToggle(
+        "Encrypt all notes",
+        if (encrypted) "On. CuttleNotes asks for your password when it opens, and locks after five minutes away" else "Off. Ask for a password to open your notes, drawings and everything else",
+        encrypted, shapes,
+    ) { failure = null; asking = true }
     if (asking) androidx.compose.material3.AlertDialog(
         onDismissRequest = { if (!busy) asking = false },
         title = { Text(if (encrypted) "Stop encrypting?" else "Encrypt all notes") },
@@ -416,23 +400,28 @@ private fun EncryptRow(notes: io.github.shoalapps.squill.notes.NotesViewModel) {
 
 /** Pairing with a computer, and how that's going. */
 @Composable
-private fun SyncRow(notes: io.github.shoalapps.squill.notes.NotesViewModel) {
+private fun SyncGroup(notes: io.github.shoalapps.squill.notes.NotesViewModel) {
     val peers by notes.peerList.collectAsState()
     val status by notes.syncStatus.collectAsState()
     var pairing by remember { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text("Sync with your computer") },
-        supportingContent = { Text(status ?: if (peers.isEmpty()) "Directly over your own network, encrypted, with no account or cloud" else "Paired with " + peers.joinToString { it.name }) },
-        modifier = Modifier.clickable { if (peers.isEmpty()) pairing = true else notes.sync() },
-    )
-    peers.forEach { peer ->
-        ListItem(
-            headlineContent = { Text(peer.name) },
-            supportingContent = { Text(if (peer.lastSync == 0L) "Not synced yet" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(peer.lastSync)) },
-            trailingContent = { Row { TextButton(onClick = { notes.sync() }) { Text("Sync now") }; TextButton(onClick = { notes.forget(peer) }) { Text("Forget") } } },
-        )
+    Group("Your computer") {
+        link("Sync with your computer", status ?: if (peers.isEmpty()) "Directly over your own network, encrypted, with no account or cloud" else "Paired with " + peers.joinToString { it.name }) {
+            if (peers.isEmpty()) pairing = true else notes.sync()
+        }
+        peers.forEach { peer ->
+            add { shapes ->
+                SettingsTile(shapes) {
+                    Text(peer.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (peer.lastSync == 0L) "Not synced yet" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(peer.lastSync),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row { TextButton(onClick = { notes.sync() }) { Text("Sync now") }; TextButton(onClick = { notes.forget(peer) }) { Text("Forget") } }
+                }
+            }
+        }
+        if (peers.isNotEmpty()) link("Pair another computer", null) { pairing = true }
     }
-    if (peers.isNotEmpty()) TextButton(onClick = { pairing = true }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Pair another computer") }
     if (pairing) PairDialog(notes) { pairing = false }
 }
 
