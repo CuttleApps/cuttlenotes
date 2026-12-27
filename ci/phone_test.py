@@ -275,12 +275,13 @@ def main():
     tap("New")
     tap("From a template")
     tap("Make a first template")
-    find("Note text")
+    # A note with something in it opens for reading.
+    find("Edit")
     restart()
     tap("New")
     tap("From a template")
     tap("Meeting")
-    find("Note text")
+    find("Edit")
     time.sleep(2)
     made = [f for f in files() if f.startswith("Meeting 20")]
     expect(len(made) == 1 and f"Date: {made[0][8:18]}" in read(made[0]), f"a note starts from a template, got {made}")
