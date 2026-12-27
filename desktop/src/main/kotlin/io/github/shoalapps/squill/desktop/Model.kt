@@ -3,7 +3,9 @@ package io.github.shoalapps.squill.desktop
 import io.github.shoalapps.squill.Reminder
 import io.github.shoalapps.squill.notes.GraphNode
 import io.github.shoalapps.squill.notes.LinkCut
+import io.github.shoalapps.squill.notes.createFrom
 import io.github.shoalapps.squill.notes.cutLinks
+import io.github.shoalapps.squill.notes.dayNote
 import io.github.shoalapps.squill.notes.mendLinks
 import io.github.shoalapps.squill.notes.moveItem
 import io.github.shoalapps.squill.reminders.ReminderStore
@@ -37,7 +39,6 @@ import java.io.File
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.time.LocalDate
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -309,9 +310,9 @@ class Model(val root: File, private val hosting: Boolean = true, private val dev
 
     /** Today's note, made if it isn't there yet. The phone keeps its own in the same place. */
     fun today(onDone: (Note) -> Unit) = act(onDone) {
-        val name = LocalDate.now().toString()
-        if (vault.exists("Daily/$name.md")) vault.read("Daily/$name.md") else vault.create("Daily", name).also { drafts.appeared(it.path) }
+        vault.dayNote("Daily").also { drafts.appeared(it.path) }
     }
+    fun createFrom(template: String, folder: String, onDone: (Note) -> Unit) = act(onDone) { vault.createFrom(template, folder).also { drafts.appeared(it.path) } }
 
     /** Brings in a Word, PowerPoint, Markdown or text file, and says where it went. */
     fun importFile(folder: String, file: File, onDone: (String) -> Unit) = act(onDone) {

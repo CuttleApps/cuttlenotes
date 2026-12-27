@@ -17,7 +17,6 @@ import io.github.shoalapps.squill.sync.Peer
 import io.github.shoalapps.squill.sync.PeerStore
 import io.github.shoalapps.squill.sync.SyncProtocol
 import java.io.File
-import java.time.LocalDate
 
 /** One note at a time goes through a single-file queue, so a save can't overtake a rename. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -386,10 +385,9 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun create(folder: String, name: String, body: String = "", onDone: (Note) -> Unit) = act(onDone) { vault.create(folder, name, body) }
 
     /** Today's note, made if it isn't there yet. */
-    fun today(onDone: (Note) -> Unit) = act(onDone) {
-        val name = LocalDate.now().toString()
-        runCatching { vault.read("$DAILY/$name.md") }.getOrElse { vault.create(DAILY, name, "") }
-    }
+    fun today(onDone: (Note) -> Unit) = act(onDone) { vault.dayNote(DAILY) }
+
+    fun createFrom(template: String, folder: String, onDone: (Note) -> Unit) = act(onDone) { vault.createFrom(template, folder) }
 
     /** Opens the note a link means, writing it first if it doesn't exist yet. */
     fun openOrCreate(target: String, fromFolder: String, onDone: (Note) -> Unit) = act(onDone) {

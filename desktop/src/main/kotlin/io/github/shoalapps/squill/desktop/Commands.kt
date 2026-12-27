@@ -50,7 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.shoalapps.squill.notes.Choice
+import io.github.shoalapps.squill.notes.NoteInfo
 import io.github.shoalapps.squill.notes.QuickSwitch
+import io.github.shoalapps.squill.notes.Templates
 
 internal val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
 
@@ -58,6 +60,7 @@ internal val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
 internal enum class Command(val label: String, val keys: String? = null, val inNote: Boolean = false) {
     GO_TO("Go to a note or command", "P"),
     NEW_NOTE("New note", "N"),
+    TEMPLATE("New note from a template", "Shift+N"),
     TODAY("Today's note", "D"),
     SEARCH("Search all notes", "Shift+F"),
     IMPORT("Import a file"),
@@ -172,5 +175,21 @@ internal fun ShortcutSheet(onClose: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
+}
+
+/** Which template to start a note from, and what a template is. */
+@Composable
+internal fun TemplateDialog(templates: List<NoteInfo>, onPick: (String) -> Unit, onStarter: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose, title = { Text("Start from a template") },
+        text = {
+            Column(Modifier.widthIn(min = 320.dp, max = 420.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                templates.forEach { t -> Text(t.note.title, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(t.note.path) }.semantics { contentDescription = "Start from ${t.note.title}" }.padding(12.dp)) }
+                Text("Any note in the ${Templates.FOLDER} folder is a template. {{date}}, {{day}}, {{time}} and {{title}} are filled in for you. One called Today starts each new day's note.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { if (templates.isEmpty()) TextButton(onClick = onStarter) { Text("Make a first template") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
 }

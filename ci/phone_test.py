@@ -273,6 +273,21 @@ def main():
     done("new note saves, ticks and reopens")
 
     tap("New")
+    tap("From a template")
+    tap("Make a first template")
+    find("Note text")
+    restart()
+    tap("New")
+    tap("From a template")
+    tap("Meeting")
+    find("Note text")
+    time.sleep(2)
+    made = [f for f in files() if f.startswith("Meeting 20")]
+    expect(len(made) == 1 and f"Date: {made[0][8:18]}" in read(made[0]), f"a note starts from a template, got {made}")
+    done("note from a template")
+    restart()
+
+    tap("New")
     tap("New drawing")
     drag("Drawing canvas")
     find("Drawing canvas with 1", starts=True)
