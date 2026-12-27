@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -297,10 +299,68 @@ private fun NotesPage(
     val paintings by model.paintings.collectAsState()
     val searching = query.isNotBlank() || tag != null
     val search = remember(query) { NoteSearch.of(query) }
+    val notes = sort.sort(library.notes.filter { info ->
+        when {
+            query.isNotBlank() -> search.matches(info)
+            tag != null -> info.tags.any { it == tag || it.startsWith("$tag/") }
+            else -> info.note.folder == folder
+        }
+    })
+    fun shown(title: String, at: String) = if (query.isNotBlank()) search.matches(title, at) else tag == null && at == folder
+    val drawings = library.sketches.filter { shown(it.title, it.folder) }
+    val artworks = paintings.filter { shown(it.title, it.folder) }
+    val presentations = library.decks.filter { shown(it.title, it.folder) }
+    val order = notes.map { it.note.path } + drawings.map { it.path } + artworks.map { it.path } + presentations.map { it.path }
+
+    var selecting by remember(folder, tag) { mutableStateOf(false) }
+    var chosen by remember(folder, tag) { mutableStateOf(emptySet<String>()) }
+    // Something deleted, renamed or searched away isn't selected any more, or it would be acted on unseen.
+    val selected = if (selecting) chosen intersect order.toSet() else emptySet()
+    var anchor by remember(folder, tag) { mutableStateOf<String?>(null) }
+    val keys = remember { ClickKeys() }
+    var moving by remember { mutableStateOf(false) }
+    var binned by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(binned) { if (binned.isNotEmpty()) { delay(15_000); binned = emptyList() } }
+    val nowOpen by rememberUpdatedState(open)
+    fun stop() { selecting = false; chosen = emptySet() }
+    fun click(path: String) {
+        when {
+            keys.range -> { chosen = selected + between(order, anchor ?: open, path); selecting = true }
+            keys.more || selecting -> { chosen = if (path in selected) selected - path else selected + path; selecting = true }
+            else -> onOpen(path)
+        }
+        anchor = path
+    }
+    // An open editor saves its last changes as it closes. Moving or deleting waits for that, so they go along.
+    var next by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(next) { next?.let { it(); next = null } }
+    fun afterClosing(paths: Set<String>, then: () -> Unit) { if (open in paths) onOpen(null); next = then }
+    if (moving) MoveDialog(selected.size, library.folders, onPick = { to ->
+        moving = false
+        val paths = selected
+        val was = open
+        stop()
+        afterClosing(paths) { model.moveAll(paths, to) { went -> if (nowOpen == null) went[was]?.let(onOpen) } }
+    }) { moving = false }
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(320.dp).fillMaxHeight().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search, or try tag: or folder:") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(searchBox).semantics { contentDescription = "Search your notes" })
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (selecting) {
+                val some = notes.map { it.note }.filter { it.path in selected }
+                val pin = if (some.isEmpty()) null else some.any { !it.pinned }
+                SelectionBar(
+                    selected.size, all = selected.isNotEmpty() && selected.size == order.size, pin = pin,
+                    onAll = { chosen = if (selected.size == order.size) emptySet() else order.toSet() },
+                    onMove = { moving = true },
+                    onPin = { model.pinAll(some.map { it.path }, pin == true); stop() },
+                    onDelete = {
+                        val paths = selected
+                        stop()
+                        afterClosing(paths) { model.trashAll(paths) { binned = it } }
+                    },
+                    onDone = ::stop,
+                )
+            } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { model.create(folder, "Untitled") { onOpen(it.path) } }) { Text("New note") }
                 OutlinedButton(onClick = { asking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Folder", maxLines = 1) }
                 OutlinedButton(onClick = onImport, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Import", maxLines = 1) }
@@ -308,30 +368,30 @@ private fun NotesPage(
             if (library.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 library.tags.take(24).forEach { t -> FilterChip(t == tag, { tag = if (t == tag) null else t }, label = { Text("#$t") }) }
             }
-            TextButton(onClick = { sort = NoteSort.entries[(sort.ordinal + 1) % NoteSort.entries.size] }, modifier = Modifier.semantics { contentDescription = "Sort notes" }) { Text(sort.label) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { sort = NoteSort.entries[(sort.ordinal + 1) % NoteSort.entries.size] }, modifier = Modifier.semantics { contentDescription = "Sort notes" }) { Text(sort.label) }
+                if (!selecting && order.isNotEmpty()) TextButton(onClick = { selecting = true }) { Text("Select") }
+            }
             if (folder.isNotEmpty() && !searching) TextButton(onClick = { onFolder(folder.substringBeforeLast('/', "")) }) { Text("← " + folder.substringBeforeLast('/', "All notes").ifEmpty { "All notes" }) }
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f).watchKeys(keys)) {
                 if (!searching) items(library.folders.filter { it.substringBeforeLast('/', "") == folder }, key = { "f$it" }) { f ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onFolder(f) }.padding(10.dp)) { Text("▸ " + f.substringAfterLast('/'), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-                val notes = sort.sort(library.notes.filter { info ->
-                    when {
-                        query.isNotBlank() -> search.matches(info)
-                        tag != null -> info.tags.any { it == tag || it.startsWith("$tag/") }
-                        else -> info.note.folder == folder
-                    }
-                })
+                fun ticked(path: String) = if (selecting) path in selected else null
                 items(notes, key = { it.note.path }) { info ->
-                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: info.excerpt }, info.note.path == open) { onOpen(info.note.path) }
+                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: info.excerpt }, info.note.path == open, ticked(info.note.path)) { click(info.note.path) }
                 }
-                fun <T> others(label: String, list: List<T>, path: (T) -> String, title: (T) -> String, f: (T) -> String) {
-                    val shown = list.filter { if (query.isNotBlank()) search.matches(title(it), f(it)) else tag == null && f(it) == folder }
-                    if (shown.isNotEmpty()) item(key = label) { Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 10.dp, top = 10.dp)) }
-                    items(shown, key = { path(it) }) { x -> ListRow(title(x), "", path(x) == open) { onOpen(path(x)) } }
+                fun <T> others(label: String, list: List<T>, path: (T) -> String, title: (T) -> String) {
+                    if (list.isNotEmpty()) item(key = label) { Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 10.dp, top = 10.dp)) }
+                    items(list, key = { path(it) }) { x -> ListRow(title(x), "", path(x) == open, ticked(path(x))) { click(path(x)) } }
                 }
-                others("Drawings", library.sketches, { it.path }, { it.title }, { it.folder })
-                others("Paintings", paintings, { it.path }, { it.title }, { it.folder })
-                others("Presentations", library.decks, { it.path }, { it.title }, { it.folder })
+                others("Drawings", drawings, { it.path }, { it.title })
+                others("Paintings", artworks, { it.path }, { it.title })
+                others("Presentations", presentations, { it.path }, { it.title })
+            }
+            if (binned.isNotEmpty()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash", Modifier.weight(1f))
+                TextButton(onClick = { model.restoreAll(binned); binned = emptyList() }) { Text("Undo") }
             }
         }
         VerticalDivider()
@@ -377,10 +437,20 @@ private fun NotesPage(
 }
 
 @Composable
-private fun ListRow(title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable(onClick = onClick).padding(10.dp)) {
-        Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (sub.isNotBlank()) Text(sub.replace('\n', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun ListRow(title: String, sub: String, open: Boolean, ticked: Boolean? = null, onClick: () -> Unit) {
+    // While selecting, only what's selected stands out.
+    val lit = ticked ?: open
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (lit) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClick = onClick).then(if (ticked != null) Modifier.semantics { this.selected = ticked } else Modifier).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // The whole row takes the click, so the box only shows.
+        if (ticked != null) Checkbox(ticked, null)
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotBlank()) Text(sub.replace('\n', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

@@ -29,7 +29,7 @@ Notes, links and reminders, as ordinary files on your phone. A Material You note
 - **Locked notes**: a separate encrypted vault with its own password, names included. It stays out of the list, search, graph and sync, and locks when you leave.
 - **Forgetting a password loses those notes for good.** There's no recovery.
 - **A living graph**: every note is a little cuttlefish and every link a tentacle. Drag one note onto another to link them, or tap Cut links and swipe across a tentacle to unlink them. Both have Undo.
-- **Selecting**: hold a note, drawing, painting or presentation, then select more or all of them to delete, move, pin, colour or share together.
+- **Selecting**: hold a note, drawing, painting or presentation, then select more or all of them to delete, move, pin, colour or share together. On the computer, Ctrl+click (Cmd+click on a Mac) or Shift+click in the list to delete, move or pin several.
 - **Open with CuttleNotes**: pictures open as paintings, and `.md`, `.docx`, `.pptx`, `.ora` and `.kra` files come in too. Formats Android can't decode, such as SVG and most TIFF, are refused with a message.
 
 ## Drawing

@@ -5,6 +5,7 @@ import io.github.shoalapps.squill.notes.GraphNode
 import io.github.shoalapps.squill.notes.LinkCut
 import io.github.shoalapps.squill.notes.cutLinks
 import io.github.shoalapps.squill.notes.mendLinks
+import io.github.shoalapps.squill.notes.moveItem
 import io.github.shoalapps.squill.reminders.ReminderStore
 
 import io.github.shoalapps.squill.notes.Deck
@@ -349,6 +350,28 @@ class Model(val root: File, private val hosting: Boolean = true, private val dev
     fun move(path: String, folder: String, name: String, onDone: (Note) -> Unit = {}) = act(onDone) { vault.move(path, folder, name).also { drafts.moved(path, it.path) } }
     fun trash(path: String, onDone: () -> Unit = {}) = act<Unit>({ onDone() }) { vault.trash(path); drafts.deleted(path) }
     fun restore(path: String, onDone: (String) -> Unit = {}) = act(onDone) { vault.restore(path).path.also { drafts.appeared(it) } }
+
+    /** Does something to each of several items. One that can't be done doesn't stop the rest, but it is mentioned. */
+    private fun <T : Any> each(paths: Collection<String>, onDone: (List<T>) -> Unit = {}, block: (String) -> T) = act(onDone) {
+        paths.mapNotNull { runCatching { block(it) }.getOrNull() }.also {
+            val missed = paths.size - it.size
+            if (missed > 0) _problem.value = if (missed == 1) "One item couldn't be changed" else "$missed items couldn't be changed"
+        }
+    }
+
+    /** Hands back where each one is in the trash, for [restoreAll]. */
+    fun trashAll(paths: Collection<String>, onDone: (List<String>) -> Unit = {}) = each(paths, onDone) { path ->
+        // Words that couldn't be saved would be lost with it.
+        if (drafts.pending(path) != null) throw VaultException("\"${titleOf(path)}\" has words that aren't saved yet")
+        vault.trash(path).also { drafts.deleted(path) }
+    }
+    fun restoreAll(trashed: Collection<String>) = each<Note>(trashed) { path -> vault.restore(path).also { drafts.appeared(it.path) } }
+    /** Hands back where each one was and is now. */
+    fun moveAll(paths: Collection<String>, folder: String, onDone: (Map<String, String>) -> Unit = {}) = each<Pair<String, String>>(paths, { onDone(it.toMap()) }) { path ->
+        path to vault.moveItem(path, folder).also { drafts.moved(path, it) }
+    }
+    fun pinAll(paths: Collection<String>, pinned: Boolean) = each<Note>(paths) { path -> vault.read(path).let { vault.save(path, it.body, pinned, it.colour) } }
+
     fun deleteForever(path: String) = act<Unit> { vault.deleteForever(path) }
     fun emptyTrash() = act<Unit> { vault.emptyTrash() }
 

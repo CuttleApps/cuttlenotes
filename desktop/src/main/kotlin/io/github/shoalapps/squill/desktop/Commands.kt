@@ -52,7 +52,7 @@ import androidx.compose.ui.window.Dialog
 import io.github.shoalapps.squill.notes.Choice
 import io.github.shoalapps.squill.notes.QuickSwitch
 
-private val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
+internal val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
 
 /** Everything that can be asked for by name or by keyboard. [keys] is pressed with Ctrl, or Cmd on a Mac. */
 internal enum class Command(val label: String, val keys: String? = null, val inNote: Boolean = false) {
@@ -155,6 +155,10 @@ internal fun ShortcutSheet(onClose: () -> Unit) {
         onDismissRequest = onClose, title = { Text("Keyboard shortcuts") },
         text = {
             Column(Modifier.widthIn(min = 380.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("In the list", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                listOf("Select one more" to (if (mac) "Cmd+click" else "Ctrl+click"), "Select everything up to here" to "Shift+click").forEach { (what, keys) ->
+                    Row(Modifier.fillMaxWidth()) { Text(what, Modifier.weight(1f)); Text(keys, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
                 listOf("Anywhere" to Command.entries.filter { !it.inNote }, "In a note" to Command.entries.filter { it.inNote }).forEach { (heading, commands) ->
                     Text(heading, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
                     commands.forEach { command ->
