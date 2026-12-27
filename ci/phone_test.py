@@ -370,6 +370,15 @@ def main():
 
     launch()
     tap("Settings")
+    find("Support Cuttle Apps")
+    done("settings")
+    for i in range(3):
+        shell("input swipe 500 1700 500 500 400")
+        time.sleep(1)
+        shot(f"settings_{i + 2}")
+    expect(match("Privacy", False), "the end of the settings is in reach")
+    restart()
+    tap("Settings")
     scroll_to("Add widget to home screen")
     tap("Add widget to home screen")
     time.sleep(2)
