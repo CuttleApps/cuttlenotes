@@ -464,7 +464,8 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun emptyTrash() = act { vault.emptyTrash() }
     fun createFolder(parent: String, name: String) = act { vault.createFolder(parent, name) }
     fun renameFolder(path: String, name: String, onDone: (String) -> Unit = {}) = act(onDone) { vault.renameFolder(path, name) }
-    fun trashFolder(path: String) = act { vault.trashFolder(path) }
+    /** Hands back where each thing in it is in the trash, for [restoreAll]. */
+    fun trashFolder(path: String, onDone: (List<String>) -> Unit) = act(onDone) { vault.trashFolder(path) }
 
     /** A Word file becomes a note and a PowerPoint file a presentation, beside what's here. The original isn't touched. */
     fun importOffice(context: android.content.Context, uri: android.net.Uri, folder: String, onDone: (Result<String>) -> Unit) {

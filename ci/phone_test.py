@@ -383,6 +383,17 @@ def main():
     expect(sorted(files()) == kept, "undo brings everything back")
     done("selecting, deleting and undoing")
 
+    inside = shell(f"ls {VAULT}/Templates")
+    expect("Meeting.md" in inside, "the template is in its folder")
+    tap("Folder options")
+    tap("Delete, with its notes")
+    find("Templates moved to the trash")
+    expect("Templates" not in files(), "the folder was deleted")
+    tap("Undo")
+    time.sleep(2)
+    expect(shell(f"ls {VAULT}/Templates") == inside, "undo brings the folder back with its notes")
+    done("deleting a folder and undoing")
+
     tap("Reminders")
     tap("Jot down")
     tap("Reminder")

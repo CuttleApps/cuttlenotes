@@ -183,6 +183,20 @@ fun NotesScreen(
     fun toggle(path: String) { chosen = if (path in selected) selected - path else selected + path }
     fun hold(path: String) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); toggle(path) }
     fun tap(path: String) { if (selecting) toggle(path) else onOpen(path) }
+    fun offerUndo(words: String, undo: () -> Unit) {
+        scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            if (snackbars.showSnackbar(words, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+    fun deleteFolder(path: String) {
+        val name = path.substringAfterLast('/')
+        vm.trashFolder(path) { binned ->
+            // An empty folder leaves nothing in the trash, so it's made again instead.
+            if (binned.isEmpty()) offerUndo("$name deleted") { vm.createFolder(path.substringBeforeLast('/', ""), name) }
+            else offerUndo("$name moved to the trash") { vm.restoreAll(binned) }
+        }
+    }
     if (selecting) BackHandler { chosen = emptySet() }
     val pinned = shown.filter { it.note.pinned }
     val others = shown.filterNot { it.note.pinned }
@@ -199,11 +213,7 @@ fun NotesScreen(
                     paths.forEach(onBeforeChange)
                     chosen = emptySet()
                     vm.trashAll(paths) { binned ->
-                        if (binned.isNotEmpty()) scope.launch {
-                            snackbars.currentSnackbarData?.dismiss()
-                            val words = if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash"
-                            if (snackbars.showSnackbar(words, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.restoreAll(binned)
-                        }
+                        if (binned.isNotEmpty()) offerUndo(if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash") { vm.restoreAll(binned) }
                     }
                 },
                 onPin = { notes, pin -> notes.forEach(onBeforeChange); vm.pinAll(notes, pin); chosen = emptySet() },
@@ -308,7 +318,7 @@ fun NotesScreen(
                     )
                     DropdownMenu(folderMenu == path, { folderMenu = null }) {
                         DropdownMenuItem({ Text("Rename") }, onClick = { folderMenu = null; onBeforeChange("$path/"); ask = Ask.RenameFolder(path) })
-                        DropdownMenuItem({ Text("Delete, with its notes") }, onClick = { folderMenu = null; onBeforeChange("$path/"); vm.trashFolder(path) })
+                        DropdownMenuItem({ Text("Delete, with its notes") }, onClick = { folderMenu = null; onBeforeChange("$path/"); deleteFolder(path) })
                     }
                 }
             }
