@@ -64,7 +64,17 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
     val library by notes.library.collectAsState()
     val jot by reminders.jot.collectAsState()
     val shared by notes.shared.collectAsState()
+    val moved by notes.moved.collectAsState()
     val context = LocalContext.current
+    // A note takes its name when it's closed, so whatever was about to use it follows.
+    LaunchedEffect(moved) {
+        moved?.let { (from, to) ->
+            if (openPath == from) openPath = to
+            if (lockingPath == from) lockingPath = to
+            if (graphFocus == from) graphFocus = to
+            notes.clearMoved()
+        }
+    }
     LaunchedEffect(jot) { if (jot != null) { settings = false; trash = false; tab = Tab.REMINDERS } }
     LaunchedEffect(shared) {
         shared?.let { text ->
@@ -99,8 +109,8 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
             settings = false; trash = false; tab = Tab.NOTES
             val open = { path: String -> openPath = path }
             when (action) {
-                MainActivity.ACTION_NEW_NOTE -> notes.create("", "Untitled") { open(it.path) }
-                MainActivity.ACTION_NEW_LIST -> notes.create("", "Checklist", "- [ ] ") { open(it.path) }
+                MainActivity.ACTION_NEW_NOTE -> notes.start("") { open(it.path) }
+                MainActivity.ACTION_NEW_LIST -> notes.start("", "- [ ] ") { open(it.path) }
                 MainActivity.ACTION_NEW_DRAWING -> notes.createSketch("", "Drawing") { open(it) }
                 MainActivity.ACTION_TODAY -> notes.today { open(it.path) }
             }
@@ -125,7 +135,7 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
         return
     }
     if (touring) {
-        TourScreen { chooseFolder ->
+        TourScreen(greeting = remember { !Prefs.tourSeen(context) }) { chooseFolder ->
             Prefs.setTourSeen(context)
             touring = false
             if (chooseFolder) { settings = true; askFolder = true }
@@ -187,6 +197,7 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
                                     onTrash = { trash = true },
                                     onSettings = { settings = true },
                                     onLocked = { lockedOpen = true },
+                                    onGraph = { graphFocus = null; tab = Tab.GRAPH },
                                 )
                             }
                         }
@@ -208,7 +219,7 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
                                     ) else NoteEditor(
                                         path, library, notes,
                                         onClose = if (twoPanes) null else ({ openPath = null }),
-                                        onPathChanged = { openPath = it.ifEmpty { null } },
+                                        onPathChanged = { if (openPath == path) openPath = it.ifEmpty { null } },
                                         onOpenLink = { target, from -> notes.openOrCreate(target, from) { openPath = it.path } },
                                         onUrl = ::openUrl,
                                         onTag = { tag = it; openPath = if (twoPanes) openPath else null },
@@ -238,8 +249,9 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
                 }
             }
         }
+        // The graph is opened from a menu, so Back leaves it for the notes.
+        if (tab == Tab.GRAPH) androidx.activity.compose.BackHandler { tab = Tab.NOTES }
         val select = { t: Tab ->
-            if (t == Tab.GRAPH && tab != Tab.GRAPH) graphFocus = null
             flushEditor?.invoke()
             tab = t
         }
@@ -253,7 +265,7 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
         if (wide) {
             Row(Modifier.fillMaxSize()) {
                 WideNavigationRail {
-                    Tab.entries.forEach { t ->
+                    Tab.entries.filter { it != Tab.GRAPH }.forEach { t ->
                         WideNavigationRailItem(selected = tab == t, onClick = { select(t) }, icon = { iconFor(t) }, label = { Text(t.label) }, railExpanded = false)
                     }
                 }
@@ -265,7 +277,7 @@ fun SquillHome(reminders: RemindersViewModel, notes: NotesViewModel) {
             Scaffold(
                 bottomBar = {
                     if (!writing) ShortNavigationBar {
-                        Tab.entries.forEach { t ->
+                        Tab.entries.filter { it != Tab.GRAPH }.forEach { t ->
                             ShortNavigationBarItem(selected = tab == t, onClick = { select(t) }, icon = { iconFor(t) }, label = { Text(t.label) })
                         }
                     }

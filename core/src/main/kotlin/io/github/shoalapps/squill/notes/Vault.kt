@@ -377,6 +377,24 @@ class Vault(val root: File, historyClock: () -> Long = System::currentTimeMillis
         return read(to)
     }
 
+    /**
+     * Tidies up after a note is closed: gives it the title [typed], or its first words if it has none and [written] says
+     * they're new. One made just now and left empty goes. Hands back where it is, or null if it went.
+     */
+    fun finish(path: String, typed: String?, written: Boolean, fresh: Boolean): String? {
+        if (!exists(path)) return path
+        val note = read(path)
+        val name = typed?.trim().orEmpty()
+        if (name.isNotEmpty() && name != note.title) return move(path, note.folder, name).path
+        if (!NoteTitle.isUnnamed(note.title)) return path
+        if (fresh && NoteTitle.isEmpty(note.body) && !note.pinned && note.colour == null && runCatching { history.list(path).isEmpty() }.getOrDefault(false)) {
+            at(path).delete()
+            return null
+        }
+        val first = (if (written) NoteTitle.from(note.body) else null) ?: return path
+        return runCatching { move(path, note.folder, first).path }.getOrElse { path }
+    }
+
     private fun notePaths() = stats().map { it.path }.filter { it.endsWith(".md", ignoreCase = true) }
 
     fun createFolder(parent: String, name: String): String {
