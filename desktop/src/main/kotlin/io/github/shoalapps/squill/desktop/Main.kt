@@ -657,22 +657,26 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         if (m.first <= l.layoutInput.text.length) writing.animateScrollTo((l.getLineTop(l.getLineForOffset(m.first)).toInt() - 120).coerceAtLeast(0))
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(
-                name, { name = it.replace("\n", " ") }, singleLine = true, cursorBrush = SolidColor(c.primary),
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = c.onSurface),
-                modifier = Modifier.weight(1f).onPreviewKeyEvent { e ->
-                    if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && name.isNotBlank() && name != note.title) {
-                        flush(); model.move(path, note.folder, name.trim()) { onOpen(it.path) }; true
-                    } else false
-                },
-            )
-            View.entries.forEach { v -> FilterChip(view == v, { view = v }, label = { Text(v.label) }) }
-            TextButton(onClick = ::pin) { Text(if (note.pinned) "Unpin" else "Pin") }
-            TextButton(onClick = ::saveAsWord) { Text("Word") }
-            TextButton(onClick = ::saveAsWeb) { Text("Web page") }
-            TextButton(onClick = ::history) { Text("Version history") }
-            TextButton(onClick = { flush(); model.trash(path) { onOpen(null) } }) { Text("Delete") }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val room = maxWidth
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BasicTextField(
+                    name, { name = it.replace("\n", " ") }, singleLine = true, cursorBrush = SolidColor(c.primary),
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = c.onSurface),
+                    modifier = Modifier.weight(1f).onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && name.isNotBlank() && name != note.title) {
+                            flush(); model.move(path, note.folder, name.trim()) { onOpen(it.path) }; true
+                        } else false
+                    },
+                )
+                NoteActions(
+                    room, View.entries.map { v -> NoteAction(v.label, view == v) { view = v } }, NoteAction(if (note.pinned) "Unpin" else "Pin", run = ::pin),
+                    listOf(
+                        NoteAction("Save as Word", run = ::saveAsWord), NoteAction("Save as a web page", run = ::saveAsWeb), NoteAction("Version history", run = ::history),
+                        NoteAction("Delete") { flush(); model.trash(path) { onOpen(null) } },
+                    ),
+                )
+            }
         }
         if (finding) FindBar(query, { query = it }, at, found.size, { at = TextFind.step(found, at, it) }) { finding = false }
         HorizontalDivider()
