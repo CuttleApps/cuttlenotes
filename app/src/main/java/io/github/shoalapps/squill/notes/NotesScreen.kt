@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -183,6 +184,22 @@ fun NotesScreen(
     fun toggle(path: String) { chosen = if (path in selected) selected - path else selected + path }
     fun hold(path: String) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); toggle(path) }
     fun tap(path: String) { if (selecting) toggle(path) else onOpen(path) }
+    fun offerUndo(words: String, undo: () -> Unit) {
+        scope.launch {
+            snackbars.currentSnackbarData?.dismiss()
+            if (snackbars.showSnackbar(words, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+    val grid = rememberLazyStaggeredGridState()
+    fun deleteFolder(path: String) {
+        val name = path.substringAfterLast('/')
+        vm.trashFolder(path) { binned ->
+            // An empty folder leaves nothing in the trash, so it's made again instead.
+            if (binned.isEmpty()) offerUndo("$name deleted") { vm.createFolder(path.substringBeforeLast('/', ""), name) }
+            // Folders are at the top, and the list would otherwise stay where it is, with the folder back out of sight above.
+            else offerUndo("$name moved to the trash") { vm.restoreAll(binned) { grid.requestScrollToItem(0) } }
+        }
+    }
     if (selecting) BackHandler { chosen = emptySet() }
     val pinned = shown.filter { it.note.pinned }
     val others = shown.filterNot { it.note.pinned }
@@ -199,11 +216,7 @@ fun NotesScreen(
                     paths.forEach(onBeforeChange)
                     chosen = emptySet()
                     vm.trashAll(paths) { binned ->
-                        if (binned.isNotEmpty()) scope.launch {
-                            snackbars.currentSnackbarData?.dismiss()
-                            val words = if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash"
-                            if (snackbars.showSnackbar(words, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.restoreAll(binned)
-                        }
+                        if (binned.isNotEmpty()) offerUndo(if (binned.size == 1) "Moved to the trash" else "${binned.size} items moved to the trash") { vm.restoreAll(binned) }
                     }
                 },
                 onPin = { notes, pin -> notes.forEach(onBeforeChange); vm.pinAll(notes, pin); chosen = emptySet() },
@@ -277,6 +290,7 @@ fun NotesScreen(
     ) { padding ->
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(160.dp),
+            state = grid,
             modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 96.dp),
             verticalItemSpacing = 8.dp,
@@ -308,7 +322,7 @@ fun NotesScreen(
                     )
                     DropdownMenu(folderMenu == path, { folderMenu = null }) {
                         DropdownMenuItem({ Text("Rename") }, onClick = { folderMenu = null; onBeforeChange("$path/"); ask = Ask.RenameFolder(path) })
-                        DropdownMenuItem({ Text("Delete, with its notes") }, onClick = { folderMenu = null; onBeforeChange("$path/"); vm.trashFolder(path) })
+                        DropdownMenuItem({ Text("Delete, with its notes") }, onClick = { folderMenu = null; onBeforeChange("$path/"); deleteFolder(path) })
                     }
                 }
             }
