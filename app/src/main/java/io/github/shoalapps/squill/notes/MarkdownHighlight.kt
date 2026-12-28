@@ -96,7 +96,8 @@ private fun TextLayoutResult.box(start: Int, side: Float): Pair<Rect, Boolean>? 
     while (i < text.length && (text[i] == ' ' || text[i] == '\t')) i++
     if (i >= text.length || !isBox(text[i])) return null
     val line = getLineForOffset(i)
-    val middle = (getLineTop(line) + getLineBottom(line)) / 2
+    // Level with the middle of the small letters beside it.
+    val middle = getLineBaseline(line) - side * .27f
     return Rect(Offset(getHorizontalPosition(i, true), middle - side / 2), Size(side, side)) to (text[i] == LiveText.TICKED_BOX)
 }
 
@@ -111,7 +112,7 @@ fun LiveField(state: TextFieldState, label: String, modifier: Modifier = Modifie
         inputTransformation = LiveTyping,
         outputTransformation = look,
         lineLimits = TextFieldLineLimits.MultiLine(),
-        textStyle = textStyle.copy(color = c.onSurface, fontFamily = FontFamily.Default),
+        textStyle = textStyle.copy(color = c.onSurface, fontFamily = FontFamily.Default, lineHeight = 28.sp),
         cursorBrush = SolidColor(c.primary),
         onTextLayout = { layout = it },
         modifier = modifier

@@ -345,7 +345,7 @@ fun NoteEditor(
                 }
                 val written = state.text.toString()
                 val stats = remember(written) { NoteStats.of(written) }
-                if (stats.words > 0) Text(stats.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                if (stats.words >= 50) Text(stats.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                 Backlinks(library.backlinks(path), onOpen = { flush(); onOpenLink(it, "") })
             }
         }
