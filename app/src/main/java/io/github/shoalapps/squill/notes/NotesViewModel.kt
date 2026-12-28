@@ -277,7 +277,7 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Hands back where each one is in the trash, for [restoreAll]. */
     fun trashAll(paths: Collection<String>, onDone: (List<String>) -> Unit) = each(paths, onDone) { vault.trash(it) }
-    fun restoreAll(trashed: Collection<String>) = each<Note>(trashed) { vault.restore(it) }
+    fun restoreAll(trashed: Collection<String>, onDone: () -> Unit = {}) = each<Note>(trashed, { onDone() }) { vault.restore(it) }
     fun moveAll(paths: Collection<String>, folder: String) = each<String>(paths) { vault.moveItem(it, folder) }
     fun pinAll(paths: Collection<String>, pinned: Boolean) = each<Note>(paths) { p -> vault.read(p).let { vault.save(p, it.body, pinned, it.colour) } }
     fun colourAll(paths: Collection<String>, colour: String?) = each<Note>(paths) { p -> vault.read(p).let { vault.save(p, it.body, it.pinned, colour) } }

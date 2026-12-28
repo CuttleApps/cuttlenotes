@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -189,12 +190,14 @@ fun NotesScreen(
             if (snackbars.showSnackbar(words, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
         }
     }
+    val grid = rememberLazyStaggeredGridState()
     fun deleteFolder(path: String) {
         val name = path.substringAfterLast('/')
         vm.trashFolder(path) { binned ->
             // An empty folder leaves nothing in the trash, so it's made again instead.
             if (binned.isEmpty()) offerUndo("$name deleted") { vm.createFolder(path.substringBeforeLast('/', ""), name) }
-            else offerUndo("$name moved to the trash") { vm.restoreAll(binned) }
+            // Folders are at the top, and the list would otherwise stay where it is, with the folder back out of sight above.
+            else offerUndo("$name moved to the trash") { vm.restoreAll(binned) { grid.requestScrollToItem(0) } }
         }
     }
     if (selecting) BackHandler { chosen = emptySet() }
@@ -287,6 +290,7 @@ fun NotesScreen(
     ) { padding ->
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(160.dp),
+            state = grid,
             modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 96.dp),
             verticalItemSpacing = 8.dp,
