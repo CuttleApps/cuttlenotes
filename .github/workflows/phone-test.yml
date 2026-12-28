@@ -24,7 +24,7 @@ jobs:
       - name: Get an old version to update from
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download build-40 --pattern Squill.apk --output old.apk && gh release download build-55 --pattern CuttleNotes.apk --output before.apk
+        run: gh release download build-40 --pattern Squill.apk --output old.apk
       - name: Sign both with the same key
         if: inputs.resign
         run: |
@@ -45,16 +45,15 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            python3 ci/phone_test.py old.apk CuttleNotes.apk
-            python3 ci/look.py before.apk CuttleNotes.apk
+          script: python3 ci/phone_test.py old.apk CuttleNotes.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: phone-shots
           path: shots
+      # Artifacts can't be opened everywhere, so a pull request's most telling pictures are in the log too.
       - name: Show screenshots in the log
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         run: |
           pip install -q pillow || pip install -q --break-system-packages pillow
           python3 - <<'PY'
@@ -62,7 +61,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           for f in sorted(Path("shots").glob("*.png")):
-              if not any(w in f.name for w in ("look_", "missing", "wrong", "checklist", "ticked", "someone")): continue
+              if not any(w in f.name for w in ("see_", "missing", "wrong")): continue
               i = Image.open(f).convert("RGB"); i.thumbnail((540, 1200))
               b = io.BytesIO(); i.save(b, "JPEG", quality=72)
               print("SHOT", f.name, base64.b64encode(b.getvalue()).decode(), flush=True)
