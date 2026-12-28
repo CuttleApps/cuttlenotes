@@ -19,10 +19,12 @@ class TemplatesPageTest {
         model.start()
         try {
             setContent { App(model) }
-            onNodeWithContentDescription("New note from a template").performClick()
+            onNodeWithContentDescription("Make something else").performClick()
+            onNodeWithText("Note from a template").performClick()
             onNodeWithText("Make a first template").performClick()
             waitUntil(timeoutMillis = 5000) { model.library.value.notes.singleOrNull()?.note?.path == "Templates/Meeting.md" }
-            onNodeWithContentDescription("New note from a template").performClick()
+            onNodeWithContentDescription("Make something else").performClick()
+            onNodeWithText("Note from a template").performClick()
             onNodeWithContentDescription("Start from Meeting").performClick()
             waitUntil(timeoutMillis = 5000) { model.library.value.notes.size == 2 }
             val made = model.vault.notes().single { it.folder.isEmpty() }

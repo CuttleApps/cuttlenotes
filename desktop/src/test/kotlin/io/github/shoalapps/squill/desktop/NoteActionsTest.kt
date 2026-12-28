@@ -33,5 +33,5 @@ class NoteActionsTest {
 
     @Test fun inASmallWindow() = titleHasRoom(800, more = true)
     @Test fun inAMiddlingWindow() = titleHasRoom(1200, more = true)
-    @Test fun inAWideWindow() = titleHasRoom(1700, more = false)
+    @Test fun inAWideWindow() = titleHasRoom(1700, more = true)
 }

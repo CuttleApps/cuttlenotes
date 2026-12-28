@@ -18,6 +18,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Build app and UI tests; run unit tests
         run: ./gradlew testDebugUnitTest :core:test :desktop:test assembleDebug assembleDebugAndroidTest --stacktrace
+      - name: Show the computer app's screens in the log
+        if: always()
+        run: |
+          pip install -q pillow || pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import base64, io
+          from pathlib import Path
+          from PIL import Image
+          for f in sorted(Path("desktop/build/shots").glob("notes-*.png")):
+              b = io.BytesIO(); Image.open(f).convert("RGB").save(b, "JPEG", quality=72)
+              print("SHOT", f.name, base64.b64encode(b.getvalue()).decode(), flush=True)
+          PY
 
   shrunk:
     runs-on: ubuntu-latest

@@ -40,6 +40,23 @@ class LiveText private constructor(val marks: List<Mark>, val styles: List<Style
         return offset - moved
     }
 
+    /**
+     * Where an arrow key should leave the cursor in [text], when it went from [from] to [to] without knowing what's hidden.
+     * Every press moves past at least one thing that can be seen.
+     */
+    fun step(text: String, from: Int, to: Int): Int {
+        fun rests(at: Int) = source(shown(at)) == at
+        if (from == to || rests(to)) return to
+        val way = if (to < from) -1 else 1
+        var at = to
+        while (at in 0..text.length) {
+            val split = at in 1..<text.length && text[at].isLowSurrogate() && text[at - 1].isHighSurrogate()
+            if (!split && rests(at) && shown(at) != shown(from)) return at
+            at += way
+        }
+        return source(shown(to))
+    }
+
     fun show(text: String): String {
         val out = StringBuilder(text.length)
         var at = 0
@@ -205,10 +222,13 @@ class LiveText private constructor(val marks: List<Mark>, val styles: List<Style
         private fun deleted(before: String, start: Int, end: Int): Edit? {
             val live = of(before, end)
             val touched = live.marks.filter { it.start < end && it.end > start }
-            if (touched.isEmpty()) return null
+            // When two lines become one, what made the second a list or a heading would be left showing in the middle.
+            val joined = if (start == 0 || before[start - 1] == '\n' || '\n' !in before.substring(start, end)) null
+                else live.marks.firstOrNull { it.leads && it.start >= end && before.substring(end, it.start).isBlank() && '\n' !in before.substring(end, it.start) }
+            if (touched.isEmpty() && joined == null) return null
             val one = end - start == 1
-            val hit = touched.first()
-            if (one && !hit.leads && !hit.link && end == hit.end) {
+            val hit = touched.firstOrNull()
+            if (hit != null && one && !hit.leads && !hit.link && end == hit.end) {
                 val inside = if (hit.closes) hit.partner + (hit.end - hit.start) else -1
                 if (hit.closes && inside == hit.start) return Edit(before.removeRange(hit.partner, hit.end), hit.partner)
                 if (hit.opens && hit.partner == hit.end) return Edit(before.removeRange(hit.start, hit.end + (hit.end - hit.start)), hit.start)
@@ -225,6 +245,7 @@ class LiveText private constructor(val marks: List<Mark>, val styles: List<Style
             // Otherwise a mark that's lost a part goes altogether, and so does its other half.
             val gone = BooleanArray(before.length)
             for (i in start until end) gone[i] = true
+            if (joined != null) for (i in end until joined.end) gone[i] = true
             touched.forEach { m ->
                 for (i in m.start until m.end) gone[i] = true
                 live.marks.firstOrNull { it.start == m.partner }?.let { p -> for (i in p.start until p.end) gone[i] = true }

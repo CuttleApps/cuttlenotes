@@ -24,7 +24,6 @@ internal class NoteAction(val label: String, val on: Boolean? = null, val run: (
 @Composable
 internal fun NoteActions(room: Dp, views: List<NoteAction>, pin: NoteAction, others: List<NoteAction>) {
     val hidden = when {
-        room >= 1000.dp -> emptyList()
         room >= 620.dp -> others
         else -> views + pin + others
     }

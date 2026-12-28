@@ -152,4 +152,39 @@ class LiveTextTest {
         vault.save(emptied, "", false, null)
         assertEquals(emptied, vault.finish(emptied, null, written = true, fresh = true))
     }
+
+    @Test fun arrowKeysNeverStopOnSomethingHidden() {
+        val text = "a **b** c\n- [ ] milk\n# Top\n*x* 😀"
+        val live = LiveText.of(text)
+        fun walk(from: Int, way: Int): List<Int> {
+            val seen = arrayListOf(from)
+            while (true) {
+                val at = seen.last()
+                if (at + way !in 0..text.length) break
+                val pair = if (way > 0) text[at].isHighSurrogate() else text[at - 1].isLowSurrogate()
+                val to = live.step(text, at, at + if (pair) way * 2 else way)
+                if (to == at) break
+                seen += to
+            }
+            return seen
+        }
+        val right = walk(0, 1)
+        assertEquals("each press shows", right.size, right.map(live::shown).toSet().size)
+        assertEquals(text.length, right.last())
+        val left = walk(text.length, -1)
+        assertEquals(right, left.reversed())
+        // From the start of the item to the end of the line above, not into the box.
+        val milk = text.indexOf("milk")
+        assertEquals(text.indexOf('\n'), live.step(text, milk, milk - 1))
+        assertEquals("the very start is after a box", 6, LiveText.of("- [ ] a").step("- [ ] a", 7, 0))
+    }
+
+    @Test fun joiningTwoLinesLeavesNoMarksInTheMiddle() {
+        fun without(before: String, start: Int, end: Int) = LiveText.mend(before, before.removeRange(start, end), start)?.let { it.text to it.start }
+        assertEquals("milkeggs" to 4, without("milk\n- [ ] eggs", 4, 5))
+        assertEquals("- [ ] milkeggs" to 10, without("- [ ] milk\n  - [x] eggs", 10, 11))
+        assertEquals("miTop" to 2, without("milk\n# Top", 2, 5))
+        assertNull("whole lines go as they are", without("milk\n- [ ] eggs", 0, 5))
+        assertNull(without("milk\neggs", 4, 5))
+    }
 }
