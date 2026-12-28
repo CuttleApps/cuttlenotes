@@ -62,7 +62,8 @@ class LinkingTest {
             onNodeWithText("Rename").performClick()
             onNodeWithContentDescription("Folder name").performTextReplacement("Jobs")
             onNodeWithText("Rename").performClick()
-            waitUntil(timeoutMillis = 5000) { model.vault.exists("Jobs/Tea.md") }
+            // The library is read again once everything is done, links included.
+            waitUntil(timeoutMillis = 5000) { model.library.value.notes.any { it.note.path == "Jobs/Tea.md" } }
             assertEquals("new words", model.vault.read("Jobs/Tea.md").body)
             assertEquals("[[Jobs/Tea]]", model.vault.read("Index.md").body)
             // The open note is still open, from its new place.
@@ -73,7 +74,8 @@ class LinkingTest {
             waitUntil(timeoutMillis = 5000) { !model.vault.exists("Jobs/Tea.md") }
             waitUntil(timeoutMillis = 5000) { onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Undo").performClick()
-            waitUntil(timeoutMillis = 5000) { model.vault.exists("Jobs/Tea.md") }
+            // The library is read again once everything is done, links included.
+            waitUntil(timeoutMillis = 5000) { model.library.value.notes.any { it.note.path == "Jobs/Tea.md" } }
             assertEquals("new words", model.vault.read("Jobs/Tea.md").body)
         } finally { model.stop() }
     }
