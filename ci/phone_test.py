@@ -226,6 +226,8 @@ def main():
     tap("Jot down")
     tap("Reminder")
     type_text("from the old version")
+    # The keyboard can still be on its way up, and take the tap meant for Save.
+    hide_keyboard()
     tap("Save")
     find("from the old version")
     time.sleep(2)
