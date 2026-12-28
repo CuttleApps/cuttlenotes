@@ -261,7 +261,7 @@ fun SettingsScreen(notes: io.github.shoalapps.squill.notes.NotesViewModel, onBac
                 link("Take the tour", "What each part of CuttleNotes does", onTour)
                 link("Check for updates", "Opens Cuttle Apps (formerly Shoal) if you have it, or the releases page") { ShoalManager.checkForUpdates(context) }
                 link("Source code", "Free software under the GPL-3.0") { open(context, "https://github.com/${context.getString(R.string.github_owner)}/squill") }
-                link("Privacy", "Everything stays on your devices. No account, no cloud and no tracking. CuttleNotes only connects to a computer you pair it with.") {
+                link("Privacy", "Your notes stay on your devices. CuttleNotes only connects to a computer you pair it with.") {
                     open(context, "https://${context.getString(R.string.github_owner)}.github.io/privacy.html")
                 }
             }
