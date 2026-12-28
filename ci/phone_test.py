@@ -160,6 +160,9 @@ def crashes():
     for i, line in enumerate(lines):
         if "FATAL EXCEPTION" in line and any(PKG in l for l in lines[i:i + 3]):
             out += lines[i:i + 60]
+        # The phone itself can fall over as well, which looks like the app closing. This says which it was.
+        elif re.search(r"Fatal signal \d+|FATAL EXCEPTION IN SYSTEM|>>> .* <<<|" + re.escape(PKG) + r".*has died|surfaceflinger.*died", line):
+            out.append(line)
         elif re.search(r"(NoSuchMethodError|NoSuchFieldError|ClassNotFoundException|NoClassDefFoundError|SerializationException|UnsatisfiedLinkError)", line):
             out.append(line)
     return "\n".join(out)
