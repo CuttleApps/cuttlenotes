@@ -571,7 +571,7 @@ private fun NoteCard(
     // While searching, the part that was found says more than the start of the note.
     val found = remember(info, search) { search.snippet(note.body) }
     // A note named after its first line doesn't need to say it twice.
-    val excerpt = found ?: info.excerpt.trim().let { if (it == note.title || it.startsWith(note.title + "\n")) it.removePrefix(note.title).trim() else it }
+    val excerpt = found ?: NoteTitle.rest(info.excerpt, note.title)
     val tasks = remember(info, found) { if (found != null || info.tasks == 0) emptyList() else WidgetLines.parse(note.body).filter { it.checked != null }.take(CARD_TASKS) }
     Box {
         Card(

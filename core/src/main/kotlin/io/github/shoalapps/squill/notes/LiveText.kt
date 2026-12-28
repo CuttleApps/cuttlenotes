@@ -289,5 +289,8 @@ object NoteTitle {
     /** Whether there's nothing in a note but, at most, tick boxes and bullets waiting for words. */
     fun isEmpty(body: String): Boolean = body.lines().all { it.replace(Regex("^\\s*[-*+](?: \\[[ xX]])?\\s*$"), "").isBlank() }
 
+    /** The start of a note for a list that already says its [title], so without saying it twice. */
+    fun rest(excerpt: String, title: String): String = excerpt.trim().let { if (it == title || it.startsWith("$title\n")) it.removePrefix(title).trim() else it }
+
     private const val LONG = 40
 }

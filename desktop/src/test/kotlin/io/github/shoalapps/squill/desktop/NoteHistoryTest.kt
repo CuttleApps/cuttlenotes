@@ -26,6 +26,7 @@ class NoteHistoryTest {
             model.vault.save("Recover.md", "current words", false, null)
             model.reloadNow()
             setContent { App(model, dark = false, initialOpen = "Recover.md") }
+            onNodeWithContentDescription("More for this note").performClick()
             onNodeWithText("Version history").performClick()
             onNodeWithText("Restore").assertIsNotEnabled()
             waitUntilAtLeastOneExists(hasContentDescription("Saved version 1"), 8000)
@@ -39,6 +40,7 @@ class NoteHistoryTest {
             assertTrue(model.vault.history.list("Recover.md").any {
                 model.vault.history.read("Recover.md", it) == "current words"
             })
+            onNodeWithContentDescription("More for this note").performClick()
             onNodeWithText("Version history").performClick()
             waitUntilAtLeastOneExists(hasContentDescription("Saved version 1"), 8000)
             onNodeWithContentDescription("Saved version 1").performClick()
@@ -57,6 +59,7 @@ class NoteHistoryTest {
             model.vault.create("", "New", "words")
             model.reloadNow()
             setContent { App(model, dark = false, initialOpen = "New.md") }
+            onNodeWithContentDescription("More for this note").performClick()
             onNodeWithText("Version history").performClick()
             waitUntil(timeoutMillis = 8000) { onAllNodes(androidx.compose.ui.test.hasText("No saved versions yet")).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Restore").assertIsNotEnabled()

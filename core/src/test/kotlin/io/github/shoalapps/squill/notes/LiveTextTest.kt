@@ -187,4 +187,10 @@ class LiveTextTest {
         assertNull("whole lines go as they are", without("milk\n- [ ] eggs", 0, 5))
         assertNull(without("milk\neggs", 4, 5))
     }
+
+    @Test fun aListSaysANotesNameOnce() {
+        assertEquals("Train at 9", NoteTitle.rest("Trip to Bath\nTrain at 9", "Trip to Bath"))
+        assertEquals("", NoteTitle.rest("Milk", "Milk"))
+        assertEquals("Milk and eggs", NoteTitle.rest("Milk and eggs", "Milk"))
+    }
 }

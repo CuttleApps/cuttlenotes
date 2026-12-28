@@ -389,7 +389,7 @@ private fun NotesPage(
                 }
                 fun ticked(path: String) = if (selecting) path in selected else null
                 items(notes, key = { it.note.path }) { info ->
-                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: info.excerpt }, info.note.path == open, ticked(info.note.path)) { click(info.note.path) }
+                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: NoteTitle.rest(info.excerpt, info.note.title) }, info.note.path == open, ticked(info.note.path)) { click(info.note.path) }
                 }
                 fun <T> others(label: String, list: List<T>, path: (T) -> String, title: (T) -> String) {
                     if (list.isNotEmpty()) item(key = label) { Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 10.dp, top = 10.dp)) }
