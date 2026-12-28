@@ -371,6 +371,21 @@ class Model(val root: File, private val hosting: Boolean = true, private val dev
     fun moveAll(paths: Collection<String>, folder: String, onDone: (Map<String, String>) -> Unit = {}) = each<Pair<String, String>>(paths, { onDone(it.toMap()) }) { path ->
         path to vault.moveItem(path, folder).also { drafts.moved(path, it) }
     }
+    /** Words that couldn't be saved yet would be lost if their folder went. */
+    private fun allSaved(folder: String) {
+        drafts.waiting().firstOrNull { it.startsWith("$folder/") }?.let { throw VaultException("\"${titleOf(it)}\" has words that aren't saved yet") }
+    }
+    /** Hands back what the folder is called now. */
+    fun renameFolder(path: String, name: String, onDone: (String) -> Unit = {}) = act(onDone) {
+        allSaved(path)
+        val inside = vault.stats().map { it.path }.filter { it.startsWith("$path/") }
+        vault.renameFolder(path, name).also { to -> inside.forEach { drafts.moved(it, to + it.removePrefix(path)) } }
+    }
+    fun trashFolder(path: String, onDone: (List<String>) -> Unit = {}) = act(onDone) {
+        allSaved(path)
+        val inside = vault.stats().map { it.path }.filter { it.startsWith("$path/") }
+        vault.trashFolder(path).also { inside.forEach(drafts::deleted) }
+    }
     fun pinAll(paths: Collection<String>, pinned: Boolean) = each<Note>(paths) { path -> vault.read(path).let { vault.save(path, it.body, pinned, it.colour) } }
 
     fun deleteForever(path: String) = act<Unit> { vault.deleteForever(path) }

@@ -326,6 +326,17 @@ object Formatting {
 
     data class OpenLink(val first: Int, val typed: String)
 
+    /** Puts [name] in the link being typed at [cursor], and closes it if it isn't closed already. */
+    fun completeLink(text: String, cursor: Int, name: String): Edit {
+        val open = openLink(text, cursor) ?: return Edit(text, cursor, cursor)
+        val rest = text.substring(cursor).substringBefore('\n').substringBefore("[[")
+        val close = rest.indexOf("]]")
+        // The end of an old name goes, but not the words shown in its place.
+        val end = if (close < 0) cursor else cursor + (rest.indexOf('|').takeIf { it in 0..<close } ?: close)
+        val done = text.replaceRange(open.first, end, if (close < 0) "$name]]" else name)
+        return (done.indexOf("]]", open.first + name.length) + 2).let { Edit(done, it, it) }
+    }
+
     sealed interface ListEnter {
         /** Put [mark] at the start of the new line. */
         data class Continue(val mark: String) : ListEnter

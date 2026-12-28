@@ -570,22 +570,21 @@ private fun Backlinks(notes: List<NoteInfo>, onOpen: (String) -> Unit) {
 @Composable
 private fun LinkSuggestions(state: TextFieldState, library: Library, self: String) {
     val open = Formatting.openLink(state.text.toString(), state.selection.start) ?: return
-    val matches = library.notes.filter { it.note.path != self && it.note.title.contains(open.typed, ignoreCase = true) }
-        .sortedBy { !it.note.title.startsWith(open.typed, ignoreCase = true) }.take(12)
+    val matches = library.linkChoices(open.typed, self).take(12)
     if (matches.isEmpty() && open.typed.isBlank()) return
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         fun complete(name: String) {
-            val cursor = state.selection.start
+            val e = Formatting.completeLink(state.text.toString(), state.selection.start, name)
             state.edit {
-                replace(open.first, cursor, "$name]]")
-                placeCursorAfterCharAt(open.first + name.length + 1)
+                replace(0, length, e.text)
+                selection = TextRange(e.start)
             }
         }
-        matches.forEach { info -> AssistChip(onClick = { complete(info.note.title) }, label = { Text(info.note.title, maxLines = 1) }) }
-        if (open.typed.isNotBlank() && matches.none { it.note.title.equals(open.typed, ignoreCase = true) }) {
+        matches.forEach { title -> AssistChip(onClick = { complete(title) }, label = { Text(title, maxLines = 1) }) }
+        if (open.typed.isNotBlank() && matches.none { it.equals(open.typed.trim(), ignoreCase = true) }) {
             AssistChip(onClick = { complete(open.typed.trim()) }, label = { Text("New: ${open.typed.trim()}", maxLines = 1) })
         }
     }
