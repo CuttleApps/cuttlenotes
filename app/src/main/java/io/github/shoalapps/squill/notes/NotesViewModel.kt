@@ -287,7 +287,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
         if (marker.exists()) return
         if (vault.notes().isEmpty()) {
             vault.create("", "Welcome to CuttleNotes", WELCOME)
-            vault.create("", "How links work", LINKS_NOTE)
         }
         marker.writeText("")
     }
@@ -384,6 +383,22 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun create(folder: String, name: String, body: String = "", onDone: (Note) -> Unit) = act(onDone) { vault.create(folder, name, body) }
 
+    /** Notes made since the app was opened, which go again if they're left empty. */
+    private val fresh = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** A note with no name yet: it's named from its first words when it's closed. */
+    fun start(folder: String, body: String = "", onDone: (Note) -> Unit) = create(folder, NoteTitle.NONE, body) { fresh += it.path; onDone(it) }
+
+    private val _moved = MutableStateFlow<Pair<String, String?>?>(null)
+    /** A note that was just given its name, as where it was and where it is. The second is null if it was empty and went. */
+    val moved: StateFlow<Pair<String, String?>?> = _moved.asStateFlow()
+    fun clearMoved() { _moved.value = null }
+
+    /** Names a note that's being closed. [leaving] is false while it's only out of sight, when an empty one is kept. */
+    fun finish(path: String, typed: String?, written: Boolean, leaving: Boolean) = act<String?>({ now ->
+        if (now != path) { fresh -= path; if (now != null) fresh += now; _moved.value = path to now }
+    }) { vault.finish(path, typed, written && leaving, leaving && path in fresh) }
+
     /** Today's note, made if it isn't there yet. */
     fun today(onDone: (Note) -> Unit) = act(onDone) { vault.dayNote(DAILY) }
 
@@ -458,7 +473,12 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     fun moveSketch(path: String, folder: String, name: String, onDone: (String) -> Unit = {}) = act(onDone) { vault.moveSketch(path, folder, name) }
 
     fun move(path: String, folder: String, name: String, onDone: (Note) -> Unit = {}) = act(onDone) { vault.move(path, folder, name) }
-    fun trash(path: String, onDone: () -> Unit = {}) = act<Unit>({ onDone() }) { vault.trash(path) }
+    fun trash(path: String, onDone: () -> Unit = {}) = act<String>({ _binned.value = it; onDone() }) { vault.trash(path) }
+
+    private val _binned = MutableStateFlow<String?>(null)
+    /** What was just deleted from its own screen, by where it is in the trash, so the list can offer it back. */
+    val binned: StateFlow<String?> = _binned.asStateFlow()
+    fun clearBinned() { _binned.value = null }
     fun restore(path: String) = act { vault.restore(path) }
     fun deleteForever(path: String) = act { vault.deleteForever(path) }
     fun emptyTrash() = act { vault.emptyTrash() }
@@ -583,36 +603,11 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-private const val WELCOME = """# Your notes, your files
+private const val WELCOME = """Tap **New note** and write. It saves as you go, and the first words become its name.
 
-Every note in CuttleNotes is an ordinary **Markdown** file in an ordinary folder, kept on this phone. Back them up from Settings and any Markdown app can open them.
+- [ ] Tick this box
+- [ ] Make a list with the button beside New note
+- [ ] Hold this note in the list to delete it
 
-## Try these
-
-- [ ] Tick this box in reading view
-- [ ] Press the pencil at the top to edit, and the eye to read again
-- [ ] Pin this note, or give it a colour, from the menu
-- [ ] Follow a link: [[How links work]]
-- [ ] Open the Graph tab to see how your notes join up
-
-## Formatting
-
-You can write *italics*, **bold**, ~~crossed out~~ and `code`, and tag a note like this: #getting-started
-
-> Quotes look like this.
-
-| Type this | To get |
-|---|---|
-| `# Title` | A heading |
-| `- item` | A list |
-| `- [ ] item` | A checkbox |
-"""
-
-private const val LINKS_NOTE = """Type two square brackets to link to another note: [[Welcome to CuttleNotes]].
-
-Linking to a note you haven't written yet is fine: [[An idea for later]] shows up in the graph, and following it makes the note.
-
-Rename a note and every link to it is updated for you. Each note shows what links to it at the bottom.
-
-#getting-started
+There's more in the ⋮ menu whenever you want it: folders, drawings, links between notes and a tour.
 """

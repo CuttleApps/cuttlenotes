@@ -63,13 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -79,6 +78,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,26 +89,6 @@ import io.github.shoalapps.squill.R
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-
-/** Starts a new list item on Enter, and ends the list on Enter after an empty item. */
-private object ContinueLists : InputTransformation {
-    override fun androidx.compose.foundation.text.input.TextFieldBuffer.transformInput() {
-        if (length != originalText.length + 1 || !selection.collapsed) return
-        val cursor = selection.start
-        if (cursor == 0 || asCharSequence()[cursor - 1] != '\n') return
-        val change = Formatting.continueList(originalText.toString(), cursor - 1) ?: return
-        when (change) {
-            is Formatting.ListEnter.Continue -> {
-                insert(cursor, change.mark)
-                placeCursorAfterCharAt(cursor + change.mark.length - 1)
-            }
-            is Formatting.ListEnter.End -> {
-                delete(change.lineStart, cursor)
-                selection = TextRange(change.lineStart)
-            }
-        }
-    }
-}
 
 /** One note, open for reading or writing. Everything typed saves itself. */
 @Composable
@@ -139,10 +119,15 @@ fun NoteEditor(
     var pinned by remember(path) { mutableStateOf(note.pinned) }
     var colour by remember(path) { mutableStateOf(note.colour) }
     var saved by remember(path) { mutableStateOf(note.body) }
-    // A note with something in it opens for reading; an empty one is ready to write in.
-    var reading by rememberSaveable(path) { mutableStateOf(note.body.isNotBlank()) }
-    var name by remember(path) { mutableStateOf(note.title) }
+    // Notes open ready to write in. Pictures, tables and links are for looking at first, and a tap starts writing.
+    var reading by rememberSaveable(path) { mutableStateOf(LiveText.betterRead(note.body)) }
+    var wantsKeyboard by remember(path) { mutableStateOf(NoteTitle.isEmpty(note.body)) }
+    // A note nobody has named shows room for a title, not one to clear away first.
+    val given = if (NoteTitle.isUnnamed(note.title)) "" else note.title
+    var name by remember(path) { mutableStateOf(given) }
+    val opened = remember(path) { note.body }
     var menu by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     var showingHistory by remember(path) { mutableStateOf(false) }
     var versions by remember(path) { mutableStateOf(emptyList<NoteHistory.Version>()) }
     var selectedVersion by remember(path) { mutableStateOf<NoteHistory.Version?>(null) }
@@ -155,6 +140,7 @@ fun NoteEditor(
     var jumpTo by remember(path) { mutableStateOf<Int?>(null) }
     var showWhere by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val focuses = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
     fun flush() {
@@ -164,11 +150,12 @@ fun NoteEditor(
             vm.saveNow(path, text, pinned, colour)
         }
     }
-    fun rename() {
-        val clean = name.trim()
-        if (clean.isEmpty() || clean == note.title) { name = note.title; return }
-        flush()
-        vm.move(path, note.folder, clean) { onPathChanged(it.path) }
+    fun title() = name.trim().ifEmpty { note.title }
+    // The name is only changed on the way out, as a note that moved while it was being written would lose the cursor.
+    fun finish(leaving: Boolean) {
+        val typed = name.trim().takeIf { it.isNotEmpty() && it != note.title }
+        val written = saved != opened
+        if (typed != null || (leaving && given.isEmpty())) vm.finish(path, typed, written, leaving)
     }
 
     // If sync brought in a newer version while this was open and nothing's unsaved, show it.
@@ -191,13 +178,14 @@ fun NoteEditor(
     }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, path) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) flush() }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { flush(); finish(leaving = false) } }
         owner.lifecycle.addObserver(observer)
         onFlushReady { flush() }
         onDispose {
             owner.lifecycle.removeObserver(observer)
             onFlushReady(null)
             flush()
+            if ((context as? android.app.Activity)?.isChangingConfigurations != true) finish(leaving = true)
         }
     }
     if (onClose != null) BackHandler { onClose() }
@@ -211,7 +199,7 @@ fun NoteEditor(
     }
     val exportPdf = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            val r = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { Pdf.export(note.title, state.text.toString(), it) } }
+            val r = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { Pdf.export(title(), state.text.toString(), it) } }
             android.widget.Toast.makeText(context, if (r.isSuccess) "Saved" else "Couldn't save that file", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
@@ -221,7 +209,7 @@ fun NoteEditor(
     val known = remember(resolver) { { target: String -> resolver.resolve(target) != null } }
     fun addDrawing() {
         flush()
-        vm.createSketch(note.folder, note.title) { made ->
+        vm.createSketch(note.folder, title()) { made ->
             val name = made.substringAfterLast('/')
             val at = state.selection.max
             val before = state.text.toString()
@@ -256,7 +244,7 @@ fun NoteEditor(
                     if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    IconButton(onClick = { reading = !reading }) {
+                    if (reading || LiveText.betterRead(state.text.toString())) IconButton(onClick = { wantsKeyboard = reading; reading = !reading }) {
                         if (reading) Icon(Icons.Default.Edit, contentDescription = "Edit")
                         else Icon(painterResource(R.drawable.ic_read), contentDescription = "Read")
                     }
@@ -272,60 +260,46 @@ fun NoteEditor(
                     }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem({ Text("Find in note") }, leadingIcon = { Icon(Icons.Default.Search, null) }, onClick = { menu = false; reading = false; finding = true })
-                            DropdownMenuItem({ Text("Outline") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) }, onClick = { menu = false; outline = Outline.of(state.text.toString()) })
-                            DropdownMenuItem({ Text("Version history") }, leadingIcon = { Icon(painterResource(R.drawable.ic_history), null) }, onClick = {
-                                menu = false
-                                flush()
-                                selectedVersion = null
-                                versionText = null
-                                versions = emptyList()
-                                historyLoading = true
-                                showingHistory = true
-                                vm.noteVersions(path) { versions = it; historyLoading = false }
-                            })
-                            DropdownMenuItem({ Text("Colour") }, leadingIcon = { Icon(painterResource(R.drawable.ic_palette), null) }, onClick = { menu = false; choosingColour = true })
-                            DropdownMenuItem({ Text("Move to folder") }, leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) }, onClick = { menu = false; moving = true })
-                            DropdownMenuItem(
-                                { Text("Remind me") }, onClick = { menu = false; flush(); onRemind(note.title) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_alarm), null) },
-                            )
-                            DropdownMenuItem(
-                                { Text("Show in graph") }, onClick = { menu = false; flush(); onGraph(path) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_graph), null) },
-                            )
-                            DropdownMenuItem(
-                                { Text("Share") },
-                                onClick = {
-                                    menu = false
+                        DropdownMenu(menu, { menu = false; more = false }) {
+                            @Composable fun Choice(words: String, icon: androidx.compose.ui.graphics.painter.Painter, onClick: () -> Unit) =
+                                DropdownMenuItem({ Text(words) }, leadingIcon = { Icon(icon, null) }, onClick = { menu = false; more = false; onClick() })
+                            if (!more) {
+                                Choice("Share", rememberVectorPainter(Icons.Default.Share)) {
                                     context.startActivity(
                                         android.content.Intent.createChooser(
                                             android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                                .putExtra(android.content.Intent.EXTRA_SUBJECT, note.title)
+                                                .putExtra(android.content.Intent.EXTRA_SUBJECT, title())
                                                 .putExtra(android.content.Intent.EXTRA_TEXT, state.text.toString()),
-                                            note.title,
+                                            title(),
                                         ),
                                     )
-                                },
-                                leadingIcon = { Icon(Icons.Default.Share, null) },
-                            )
-                            DropdownMenuItem(
-                                { Text("Move to locked notes") }, onClick = { menu = false; flush(); onLock(path) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), null) },
-                            )
-                            DropdownMenuItem({ Text("Where is this?") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menu = false; flush(); showWhere = true })
-                            DropdownMenuItem({ Text("Save as Word") }, leadingIcon = { Icon(painterResource(R.drawable.ic_save), null) }, onClick = { menu = false; flush(); runCatching { exportWord.launch("${note.title}.docx") } })
-                            DropdownMenuItem({ Text("Save as PDF") }, leadingIcon = { Icon(painterResource(R.drawable.ic_save), null) }, onClick = { menu = false; flush(); runCatching { exportPdf.launch("${note.title}.pdf") } })
-                            DropdownMenuItem(
-                                { Text("Delete") },
-                                onClick = {
-                                    menu = false
+                                }
+                                Choice("Colour", painterResource(R.drawable.ic_palette)) { choosingColour = true }
+                                Choice("Remind me", painterResource(R.drawable.ic_alarm)) { flush(); onRemind(title()) }
+                                Choice("Find in note", rememberVectorPainter(Icons.Default.Search)) { reading = false; finding = true }
+                                Choice("Move to folder", painterResource(R.drawable.ic_folder)) { moving = true }
+                                Choice("Delete", rememberVectorPainter(Icons.Default.Delete)) {
                                     flush()
                                     vm.trash(path) { onClose?.invoke() ?: onPathChanged("") }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Delete, null) },
-                            )
+                                }
+                                DropdownMenuItem({ Text("More for this note") }, leadingIcon = { Icon(Icons.Default.MoreVert, null) }, onClick = { more = true })
+                            } else {
+                                Choice("Version history", painterResource(R.drawable.ic_history)) {
+                                    flush()
+                                    selectedVersion = null
+                                    versionText = null
+                                    versions = emptyList()
+                                    historyLoading = true
+                                    showingHistory = true
+                                    vm.noteVersions(path) { versions = it; historyLoading = false }
+                                }
+                                Choice("Outline", rememberVectorPainter(Icons.AutoMirrored.Filled.List)) { outline = Outline.of(state.text.toString()) }
+                                Choice("Show in graph", painterResource(R.drawable.ic_graph)) { flush(); onGraph(path) }
+                                Choice("Move to locked notes", painterResource(R.drawable.ic_lock)) { flush(); onLock(path) }
+                                Choice("Save as Word", painterResource(R.drawable.ic_save)) { flush(); runCatching { exportWord.launch("${title()}.docx") } }
+                                Choice("Save as PDF", painterResource(R.drawable.ic_save)) { flush(); runCatching { exportPdf.launch("${title()}.pdf") } }
+                                Choice("Where is this?", rememberVectorPainter(Icons.Default.Info)) { flush(); showWhere = true }
+                            }
                         }
                     }
                 },
@@ -350,37 +324,28 @@ fun NoteEditor(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { rename() }),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                        .semantics { contentDescription = "Note name" }
-                        .onLostFocus { rename() },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { if (reading) focuses.clearFocus() else runCatching { focus.requestFocus() } }),
+                    decorationBox = { field ->
+                        Box {
+                            if (name.isEmpty()) Text("Title", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.outline)
+                            field()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { contentDescription = "Note name" },
                 )
                 if (reading) {
-                    if (state.text.isBlank()) {
-                        Text(
-                            "Nothing here yet. Tap to write.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().clickable { reading = false }.padding(vertical = 16.dp),
-                        )
-                    } else {
-                        MarkdownView(state.text.toString(), actions, known, Modifier.fillMaxWidth().padding(bottom = 16.dp), jumpTo)
-                    }
-                } else {
-                    val highlight = MarkdownHighlight.remember()
-                    BasicTextField(
-                        state = state,
-                        inputTransformation = ContinueLists,
-                        outputTransformation = highlight,
-                        lineLimits = TextFieldLineLimits.MultiLine(),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Default),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp).focusRequester(focus).semantics { contentDescription = "Note text" },
+                    MarkdownView(
+                        state.text.toString(), actions, known,
+                        Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClickLabel = "Write") { wantsKeyboard = true; reading = false }.padding(bottom = 16.dp), jumpTo,
                     )
-                    LaunchedEffect(Unit) { if (state.text.isEmpty()) runCatching { focus.requestFocus() } }
+                } else {
+                    LiveField(state, "Note text", Modifier.fillMaxWidth().heightIn(min = 280.dp).focusRequester(focus))
+                    LaunchedEffect(Unit) { if (wantsKeyboard) { wantsKeyboard = false; runCatching { focus.requestFocus() } } }
                 }
                 val written = state.text.toString()
                 val stats = remember(written) { NoteStats.of(written) }
-                if (stats.words > 0) Text(stats.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                if (stats.words >= 50) Text(stats.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                 Backlinks(library.backlinks(path), onOpen = { flush(); onOpenLink(it, "") })
             }
         }
@@ -484,7 +449,7 @@ fun NoteEditor(
     if (moving) FolderPicker(library.folders, note.folder, onDismiss = { moving = false }) { folder ->
         moving = false
         flush()
-        vm.move(path, folder, note.title) { onPathChanged(it.path) }
+        vm.move(path, folder, title()) { onPathChanged(it.path) }
     }
 }
 
@@ -536,14 +501,6 @@ private fun FindBar(state: TextFieldState, note: FocusRequester, onClose: () -> 
     }
 }
 
-private fun Modifier.onLostFocus(action: () -> Unit): Modifier = composed {
-    var had by remember { mutableStateOf(false) }
-    onFocusChanged { state ->
-        if (had && !state.isFocused) action()
-        had = state.isFocused
-    }
-}
-
 @Composable
 private fun Backlinks(notes: List<NoteInfo>, onOpen: (String) -> Unit) {
     if (notes.isEmpty()) return
@@ -592,6 +549,7 @@ private fun LinkSuggestions(state: TextFieldState, library: Library, self: Strin
 
 @Composable
 private fun FormatBar(state: TextFieldState, onDraw: () -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
     fun apply(change: (Edit) -> Edit) {
         val e = change(Edit(state.text.toString(), state.selection.min, state.selection.max))
         state.edit {
@@ -603,17 +561,20 @@ private fun FormatBar(state: TextFieldState, onDraw: () -> Unit) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { state.undoState.undo() }, enabled = state.undoState.canUndo) { Icon(painterResource(R.drawable.ic_undo), contentDescription = "Undo") }
             IconButton(onClick = { state.undoState.redo() }, enabled = state.undoState.canRedo) { Icon(painterResource(R.drawable.ic_redo), contentDescription = "Redo") }
-            IconButton(onClick = onDraw) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Add a drawing") }
-            Mark("H", "Heading") { apply { Formatting.linePrefix(it, "## ") } }
-            Mark("B", "Bold", bold = true) { apply { Formatting.wrap(it, "**") } }
-            Mark("I", "Italic") { apply { Formatting.wrap(it, "*") } }
-            Mark("S", "Strikethrough") { apply { Formatting.wrap(it, "~~") } }
             IconButton(onClick = { apply { Formatting.linePrefix(it, "- [ ] ") } }) { Icon(painterResource(R.drawable.ic_checklist), contentDescription = "Checklist") }
             Mark("•", "Bullet list") { apply { Formatting.linePrefix(it, "- ") } }
-            Mark("1.", "Numbered list") { apply { Formatting.linePrefix(it, "1. ") } }
-            Mark("[[", "Link to a note") { apply { Formatting.wrap(it, "[[", "]]") } }
-            Mark("❝", "Quote") { apply { Formatting.linePrefix(it, "> ") } }
-            Mark("</>", "Code") { apply { Formatting.wrap(it, "`") } }
+            Mark("B", "Bold", bold = true) { apply { LiveText.wrap(it, "**") } }
+            Mark("H", "Heading") { apply { Formatting.linePrefix(it, "## ") } }
+            if (!all) IconButton(onClick = { all = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More formatting") }
+            else {
+                Mark("I", "Italic") { apply { LiveText.wrap(it, "*") } }
+                Mark("S", "Strikethrough") { apply { LiveText.wrap(it, "~~") } }
+                Mark("1.", "Numbered list") { apply { Formatting.linePrefix(it, "1. ") } }
+                IconButton(onClick = onDraw) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Add a drawing") }
+                Mark("[[", "Link to a note") { apply { LiveText.wrap(it, "[[", "]]") } }
+                Mark("❝", "Quote") { apply { Formatting.linePrefix(it, "> ") } }
+                Mark("</>", "Code") { apply { LiveText.wrap(it, "`") } }
+            }
         }
     }
 }

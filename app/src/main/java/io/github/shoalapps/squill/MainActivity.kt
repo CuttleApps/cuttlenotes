@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -26,8 +27,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val askForNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             val owner = LocalLifecycleOwner.current
-            LaunchedEffect(Unit) {
-                if (Build.VERSION.SDK_INT >= 33) askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            // Only reminders ring, so nobody is asked about notifications until they have one.
+            val reminding = vm.items.collectAsState().value.isNotEmpty()
+            LaunchedEffect(reminding) {
+                if (reminding && Build.VERSION.SDK_INT >= 33) askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             LaunchedEffect(owner) {
                 owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.refresh() }

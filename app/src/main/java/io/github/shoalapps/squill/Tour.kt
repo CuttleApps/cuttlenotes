@@ -37,14 +37,14 @@ import androidx.compose.ui.unit.dp
 private class TourPage(val act: CoulterAct, val title: String, val says: String, val points: List<String>)
 
 private val Pages = listOf(
-    TourPage(CoulterAct.WAVE, "Hello, I'm Coulter", "Let me show you around. I've got plenty of arms for pointing.", listOf("CuttleNotes keeps your notes, drawings, paintings, slides and reminders in one place.", "You can take this tour again any time from Settings.")),
-    TourPage(CoulterAct.WRITE, "Notes", "Just start writing. I save everything as you go.", listOf("Tap New, then New note, and type. The eye and pencil at the top switch between reading and writing.", "Pin a note, give it a colour, or sort notes into folders. Add #tags to find them later.", "The New button also makes checklists, drawings, paintings and presentations. Hold a card to select it, then as many more as you like.")),
-    TourPage(CoulterAct.LINK, "Links and the graph", "Drag one of my little cousins onto another and I'll link those notes.", listOf("Type [[ in a note to link to another one. Each note shows what links back to it.", "The Graph tab shows every note as a little cuttlefish and every link as a tentacle. Tap Cut links and swipe across a tentacle to unlink two notes.", "Pinch to zoom, and tap a note to open it.")),
+    TourPage(CoulterAct.WAVE, "Hello, I'm Coulter", "Let me show you around. I've got plenty of arms for pointing.", listOf("CuttleNotes is for notes and checklists. You can also draw, paint, make slides and set reminders.", "You can take this tour again any time from Settings.")),
+    TourPage(CoulterAct.WRITE, "Notes", "Just start writing. I save everything as you go.", listOf("Tap New note and type. The button beside it starts a checklist, with boxes you can tick as you go.", "Pin a note, give it a colour, or sort notes into folders. Add #tags to find them later.", "Make something else, in the ⋮ menu, has folders, drawings, paintings and presentations. Hold a card to select it, then as many more as you like.")),
+    TourPage(CoulterAct.LINK, "Links and the graph", "Drag one of my little cousins onto another and I'll link those notes.", listOf("Type [[ in a note to link to another one. Each note shows what links back to it.", "Graph of links, in the ⋮ menu, shows every note as a little cuttlefish and every link as a tentacle. Tap Cut links and swipe across a tentacle to unlink two notes.", "Pinch to zoom, and tap a note to open it.")),
     TourPage(CoulterAct.SKETCH, "Drawing", "Quick sketches, with very little delay. Lovely with a pen.", listOf("Once you've used a pen, fingers only move the page around, so a resting palm draws nothing.", "A pen's eraser end, or its button, rubs things out.", "The brush button while you're writing puts a drawing right inside your note.")),
     TourPage(CoulterAct.PAINT, "Painting", "This is where things get messy, in the best way.", listOf("A full studio with layers, blend modes, brushes, selections and filters.", "Simple mode keeps things easy. The menu switches to Advanced for everything, or Focus for just the canvas.", "Open pictures in CuttleNotes from other apps, and save in a format Krita can open.")),
     TourPage(CoulterAct.SLIDES, "Slides and documents", "Make a whole presentation on your phone. I'll hold the clicker.", listOf("Drag things around, tap Play to present, and have things appear click by click.", "Open and save Word and PowerPoint files, and save notes as PDFs.")),
     TourPage(CoulterAct.BELL, "Reminders", "I'll ring at the exact minute. Very punctual, us cuttlefish.", listOf("The Reminders tab has alarms, once or on a repeat, with Done and Snooze on the notification.", "Any note's menu has Remind me, and there's a widget for your home screen.")),
-    TourPage(CoulterAct.LOCK, "Keeping things private", "No accounts, no cloud, no tracking. I can keep a secret.", listOf("Locked notes have their own password, and lock again when you leave.", "Settings can encrypt all your notes, or sync them directly with your computer.")),
+    TourPage(CoulterAct.LOCK, "Keeping things private", "I can keep a secret. I've got ink for emergencies.", listOf("Your notes stay on this phone unless you sync or share them. You don't need an account.", "Locked notes have their own password, and lock again when you leave.", "Settings can encrypt all your notes, or sync them directly with your computer.")),
 )
 
 @Composable
@@ -58,7 +58,23 @@ private fun CoulterStage(act: CoulterAct, says: String) {
 
 /** What each part of CuttleNotes does, shown once, and whenever it's asked for from Settings. */
 @Composable
-fun TourScreen(onDone: (chooseFolder: Boolean) -> Unit) {
+fun TourScreen(greeting: Boolean = false, onDone: (chooseFolder: Boolean) -> Unit) {
+    // Someone who only wants to write a note can start straight away, and take the tour another time.
+    var greeted by rememberSaveable { androidx.compose.runtime.mutableStateOf(!greeting) }
+    if (!greeted) {
+        Scaffold { padding ->
+            Column(
+                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CoulterStage(CoulterAct.WAVE, "Hello, I'm Coulter. Just start writing.")
+                Text("Your notes save themselves and stay on this phone. There's no account.", style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(max = 420.dp))
+                Button(onClick = { onDone(false) }, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) { Text("Start writing") }
+                TextButton(onClick = { greeted = true }) { Text("Show me around first") }
+            }
+        }
+        return
+    }
     var index by rememberSaveable { mutableIntStateOf(0) }
     val total = Pages.size + 1
     Scaffold { padding ->

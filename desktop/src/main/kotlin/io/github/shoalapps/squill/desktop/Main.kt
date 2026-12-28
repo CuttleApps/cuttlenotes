@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -88,16 +89,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import io.github.shoalapps.squill.notes.Choice
 import io.github.shoalapps.squill.notes.Links
+import io.github.shoalapps.squill.notes.LiveColours
+import io.github.shoalapps.squill.notes.LiveText
+import io.github.shoalapps.squill.notes.NoteTitle
+import io.github.shoalapps.squill.notes.tickBoxes
 import io.github.shoalapps.squill.notes.NoteSearch
 import io.github.shoalapps.squill.notes.NoteSort
 import io.github.shoalapps.squill.notes.NoteStats
@@ -208,6 +208,9 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
             var templating by remember { mutableStateOf(false) }
             val editor = remember { OpenEditor() }
             fun show(path: String) { page = Page.NOTES; open = path }
+            // A note gets its name as it's closed. If it was opened again before that, it's followed there.
+            val moved by model.moved.collectAsState()
+            LaunchedEffect(moved) { moved?.let { (from, to) -> if (open == from) open = to; model.clearMoved() } }
             fun importFile() {
                 val d = FileDialog(null as Frame?, "Import a file", FileDialog.LOAD).apply { isVisible = true }
                 val name = d.file
@@ -217,7 +220,7 @@ fun App(model: Model, dark: Boolean = androidx.compose.foundation.isSystemInDark
                 if (command.inNote) return page == Page.NOTES && editor.run?.invoke(command) == true
                 when (command) {
                     Command.GO_TO -> switching = !switching
-                    Command.NEW_NOTE -> model.create(folder, "Untitled") { show(it.path) }
+                    Command.NEW_NOTE -> model.start(folder) { show(it.path) }
                     // The template itself may be what's being written.
                     Command.TEMPLATE -> { editor.run?.invoke(Command.SAVE); templating = true }
                     Command.TODAY -> model.today { show(it.path) }
@@ -364,16 +367,16 @@ private fun NotesPage(
         Column(Modifier.width(320.dp).fillMaxHeight().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text("Search, or try tag: or folder:") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(searchBox).semantics { contentDescription = "Search your notes" })
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { model.create(folder, "Untitled") { onOpen(it.path) } }) { Text("New note") }
-                OutlinedButton(onClick = { asking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Folder", maxLines = 1) }
-                OutlinedButton(onClick = onImport, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) { Text("Import", maxLines = 1) }
+                val snug = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                Button(onClick = { model.start(folder) { onOpen(it.path) } }, contentPadding = snug) { Text("New note", maxLines = 1) }
+                OutlinedButton(onClick = { model.start(folder, "- [ ] ") { onOpen(it.path) } }, contentPadding = snug, modifier = Modifier.semantics { contentDescription = "New checklist" }) { Text("Checklist", maxLines = 1) }
+                MoreToMake(onFolder = { asking = true }, onTemplate = onTemplate, onImport = onImport)
             }
             if (library.tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 library.tags.take(24).forEach { t -> FilterChip(t == tag, { tag = if (t == tag) null else t }, label = { Text("#$t") }) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { sort = NoteSort.entries[(sort.ordinal + 1) % NoteSort.entries.size] }, modifier = Modifier.semantics { contentDescription = "Sort notes" }) { Text(sort.label) }
-                TextButton(onClick = onTemplate, modifier = Modifier.semantics { contentDescription = "New note from a template" }) { Text("Template") }
                 if (selecting) TextButton(onClick = ::stop, modifier = Modifier.semantics { contentDescription = "Stop selecting" }) { Text("Done") }
                 else if (order.isNotEmpty()) TextButton(onClick = { selecting = true }) { Text("Select") }
             }
@@ -386,7 +389,7 @@ private fun NotesPage(
                 }
                 fun ticked(path: String) = if (selecting) path in selected else null
                 items(notes, key = { it.note.path }) { info ->
-                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: info.excerpt }, info.note.path == open, ticked(info.note.path)) { click(info.note.path) }
+                    ListRow(info.note.title + if (info.note.pinned) " 📌" else "", remember(info, search) { search.snippet(info.note.body) ?: NoteTitle.rest(info.excerpt, info.note.title) }, info.note.path == open, ticked(info.note.path)) { click(info.note.path) }
                 }
                 fun <T> others(label: String, list: List<T>, path: (T) -> String, title: (T) -> String) {
                     if (list.isNotEmpty()) item(key = label) { Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 10.dp, top = 10.dp)) }
@@ -444,7 +447,10 @@ private fun NotesPage(
                         }
                     }
                 }
-                else -> androidx.compose.runtime.key(open) { NoteEditor(model, library, open, editor, onOpen) { tag = it; query = "" } }
+                else -> androidx.compose.runtime.key(open) { NoteEditor(model, library, open, editor, onDelete = {
+                    val path = open
+                    afterClosing(setOf(path)) { model.trashAll(setOf(path)) { binned = it } }
+                }, onOpen = onOpen) { tag = it; query = "" } }
             }
         }
     }
@@ -486,21 +492,25 @@ private fun Viewer(title: String, hint: String?, content: @Composable () -> Unit
     }
 }
 
-private enum class View(val label: String) { BOTH("Write and read"), WRITE("Write"), READ("Read") }
+private enum class View(val label: String) { WRITE("Write"), READ("Read"), BOTH("Side by side") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteEditor(model: Model, library: Library, path: String, editor: OpenEditor, onOpen: (String?) -> Unit, onTag: (String) -> Unit) {
+private fun NoteEditor(model: Model, library: Library, path: String, editor: OpenEditor, onDelete: () -> Unit, onOpen: (String?) -> Unit, onTag: (String) -> Unit) {
     val note: Note = library.notes.firstOrNull { it.note.path == path }?.note ?: run {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("That note has gone") }
         return
     }
     // Words from a moment ago that haven't reached the disk yet are newer than the library.
     val opening = remember { model.pendingText(path) ?: note.body }
-    var text by remember { mutableStateOf(TextFieldValue(opening)) }
+    val empty = remember { NoteTitle.isEmpty(opening) }
+    var text by remember { mutableStateOf(TextFieldValue(opening, TextRange(if (empty) opening.length else 0))) }
     var saved by remember { mutableStateOf(opening) }
-    var name by remember { mutableStateOf(note.title) }
-    var view by remember { mutableStateOf(View.BOTH) }
+    // A note nobody has named shows room for a title, not one to clear away first.
+    val given = if (NoteTitle.isUnnamed(note.title)) "" else note.title
+    var name by remember { mutableStateOf(given) }
+    // What's written looks finished as it is. Pictures, tables and links are shown beside it as well.
+    var view by remember { mutableStateOf(if (LiveText.betterRead(opening)) View.BOTH else View.WRITE) }
     var finding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var at by remember { mutableStateOf(-1) }
@@ -525,13 +535,19 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         val now = model.library.value.notes.firstOrNull { it.note.path == path }?.note?.body ?: return@LaunchedEffect
         if (now != saved && text.text == saved) { saved = now; text = TextFieldValue(now, TextRange(text.selection.start.coerceAtMost(now.length))) }
     }
-    DisposableEffect(path) { onDispose { flush() } }
+    // The name changes on the way out, as a note that moved while it was being written would lose the cursor.
+    fun finish() {
+        val typed = name.trim().takeIf { it.isNotEmpty() && it != note.title }
+        if (typed != null || given.isEmpty()) model.finish(path, typed, saved != opening)
+    }
+    DisposableEffect(path) { onDispose { flush(); finish() } }
     // Notes are only offered while a link is being typed, or moving through old links would keep opening the list.
     var typing by remember { mutableStateOf(false) }
     val link = if (typing && text.selection.collapsed) Formatting.openLink(text.text, text.selection.start) else null
     val choices = remember(link, library) { link?.let { LinkChoice.of(library, it.typed, path) }.orEmpty() }
     var picked by remember(link) { mutableStateOf(0) }
     val writer = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (empty) runCatching { writer.requestFocus() } }
     fun choose(choice: LinkChoice) {
         val e = Formatting.completeLink(text.text, text.selection.start, choice.name)
         text = TextFieldValue(e.text, TextRange(e.start))
@@ -542,6 +558,7 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         val s = text.selection
         val e = change(Edit(text.text, s.min, s.max))
         text = TextFieldValue(e.text, TextRange(e.start, e.end))
+        runCatching { writer.requestFocus() }
     }
     if (showingHistory) AlertDialog(
         onDismissRequest = { showingHistory = false },
@@ -631,9 +648,9 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         when (command) {
             Command.FIND -> { if (view == View.READ) view = View.BOTH; finding = true }
             Command.VIEW -> view = if (view == View.READ) View.WRITE else View.READ
-            Command.BOLD -> format { Formatting.wrap(it, "**") }
-            Command.ITALIC -> format { Formatting.wrap(it, "*") }
-            Command.LINK -> { format { Formatting.wrap(it, "[[", "]]") }; typing = true }
+            Command.BOLD -> format { LiveText.wrap(it, "**") }
+            Command.ITALIC -> format { LiveText.wrap(it, "*") }
+            Command.LINK -> { format { LiveText.wrap(it, "[[", "]]") }; typing = true }
             Command.SAVE -> flush()
             Command.PIN -> pin()
             Command.HISTORY -> history()
@@ -649,12 +666,21 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         editor.run = mine
         onDispose { if (editor.run === mine) editor.run = null }
     }
+    val live = remember(text.text, text.selection) { LiveText.of(text.text, if (text.selection.collapsed) text.selection.start else -1) }
     val found = remember(text.text, query, finding) { if (finding) TextFind.matches(text.text, query) else emptyList() }
     LaunchedEffect(query, finding) { at = TextFind.nearest(found, text.selection.min) }
     LaunchedEffect(at, query) {
         val m = found.getOrNull(at) ?: return@LaunchedEffect
         val l = layout ?: return@LaunchedEffect
-        if (m.first <= l.layoutInput.text.length) writing.animateScrollTo((l.getLineTop(l.getLineForOffset(m.first)).toInt() - 120).coerceAtLeast(0))
+        val shown = live.shown(m.first)
+        if (shown <= l.layoutInput.text.length) writing.animateScrollTo((l.getLineTop(l.getLineForOffset(shown)).toInt() - 120).coerceAtLeast(0))
+    }
+    @Composable fun linksHere() {
+        val links = library.backlinks(path)
+        if (links.isEmpty()) return
+        Spacer(Modifier.height(24.dp)); HorizontalDivider()
+        Text(if (links.size == 1) "1 note links here" else "${links.size} notes link here", style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+        links.forEach { l -> ListRow(l.note.title, l.excerpt, false) { flush(); onOpen(l.note.path) } }
     }
     Column(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -667,53 +693,57 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
                         if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && name.isNotBlank() && name != note.title) {
                             flush(); model.move(path, note.folder, name.trim()) { onOpen(it.path) }; true
                         } else false
+                    }.semantics { contentDescription = "Title" },
+                    decorationBox = { field ->
+                        Box {
+                            if (name.isEmpty()) Text("Title", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = c.outline)
+                            field()
+                        }
                     },
                 )
                 NoteActions(
                     room, View.entries.map { v -> NoteAction(v.label, view == v) { view = v } }, NoteAction(if (note.pinned) "Unpin" else "Pin", run = ::pin),
                     listOf(
                         NoteAction("Save as Word", run = ::saveAsWord), NoteAction("Save as a web page", run = ::saveAsWeb), NoteAction("Version history", run = ::history),
-                        NoteAction("Delete") { flush(); model.trash(path) { onOpen(null) } },
+                        NoteAction("Delete", run = onDelete),
                     ),
                 )
             }
         }
         if (finding) FindBar(query, { query = it }, at, found.size, { at = TextFind.step(found, at, it) }) { finding = false }
+        if (view != View.READ) FormatBar(::format)
         HorizontalDivider()
         Row(Modifier.weight(1f).fillMaxWidth()) {
             if (view != View.READ) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(writing).padding(16.dp)) {
-                    val marks = remember(found, at, c) { FoundMarks(found, at, c.tertiaryContainer, c.primaryContainer) }
-                    Box {
+                    val colours = remember(c) { LiveColours(c.primary, c.onSurfaceVariant, c.tertiaryContainer, c.onPrimary, c.outline) }
+                    val look = remember(live, colours, found, at, c) { LiveLook(live, colours, found, at, c.tertiaryContainer, c.primaryContainer) }
+                    val style = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface, lineHeight = 28.sp)
+                    Box(Modifier.widthIn(max = 760.dp)) {
+                        if (text.text.isEmpty()) Text("Start writing", style = style, color = c.outline)
                         BasicTextField(
-                            text, { typing = it.text != text.text || (typing && it.selection == text.selection); text = it }, cursorBrush = SolidColor(c.primary), visualTransformation = marks, onTextLayout = { layout = it },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface, fontFamily = FontFamily.Monospace),
-                            modifier = Modifier.fillMaxWidth().focusRequester(writer).onPreviewKeyEvent { e ->
-                                if (choices.isNotEmpty() && e.type == KeyEventType.KeyDown) when (e.key) {
-                                    Key.DirectionDown -> { picked = (picked + 1) % choices.size; return@onPreviewKeyEvent true }
-                                    Key.DirectionUp -> { picked = (picked - 1).mod(choices.size); return@onPreviewKeyEvent true }
-                                    Key.Enter, Key.NumPadEnter, Key.Tab -> { choose(choices[picked.coerceIn(choices.indices)]); return@onPreviewKeyEvent true }
-                                    Key.Escape -> { typing = false; return@onPreviewKeyEvent true }
-                                }
-                                if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && text.selection.collapsed) {
-                                    when (val change = Formatting.continueList(text.text, text.selection.start)) {
-                                        is Formatting.ListEnter.Continue -> {
-                                            val at = text.selection.start
-                                            val ins = "\n" + change.mark
-                                            text = TextFieldValue(text.text.replaceRange(at, at, ins), TextRange(at + ins.length)); true
-                                        }
-                                        is Formatting.ListEnter.End -> {
-                                            val at = text.selection.start
-                                            text = TextFieldValue(text.text.removeRange(change.lineStart, at), TextRange(change.lineStart)); true
-                                        }
-                                        null -> false
-                                    }
-                                } else false
+                            text, { new ->
+                                typing = new.text != text.text || (typing && new.selection == text.selection)
+                                text = LiveLook.after(text, new)
                             },
+                            cursorBrush = SolidColor(c.primary), visualTransformation = look, onTextLayout = { layout = it }, textStyle = style,
+                            modifier = Modifier.fillMaxWidth().focusRequester(writer)
+                                .tickBoxes(colours, { layout }) { line -> text = text.copy(text = Markdown.toggleTask(text.text, line)) }
+                                .onPreviewKeyEvent { e ->
+                                    if (choices.isNotEmpty() && e.type == KeyEventType.KeyDown) when (e.key) {
+                                        Key.DirectionDown -> { picked = (picked + 1) % choices.size; true }
+                                        Key.DirectionUp -> { picked = (picked - 1).mod(choices.size); true }
+                                        Key.Enter, Key.NumPadEnter, Key.Tab -> { choose(choices[picked.coerceIn(choices.indices)]); true }
+                                        Key.Escape -> { typing = false; true }
+                                        else -> false
+                                    } else false
+                                }
+                                .semantics { contentDescription = "Note" },
                         )
                         val l = layout
-                        if (choices.isNotEmpty() && l != null) LinkList(choices, picked, l.getCursorRect(text.selection.start.coerceAtMost(l.layoutInput.text.length)), ::choose)
+                        if (choices.isNotEmpty() && l != null) LinkList(choices, picked, l.getCursorRect(live.shown(text.selection.start).coerceAtMost(l.layoutInput.text.length)), ::choose)
                     }
+                    if (view == View.WRITE) Column(Modifier.widthIn(max = 760.dp)) { linksHere() }
                 }
             }
             if (view == View.BOTH) VerticalDivider()
@@ -721,12 +751,7 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp)) {
                     Column(Modifier.widthIn(max = 760.dp)) {
                         MarkdownPane(text.text, actions, known, Modifier.fillMaxWidth())
-                        val links = library.backlinks(path)
-                        if (links.isNotEmpty()) {
-                            Spacer(Modifier.height(24.dp)); HorizontalDivider()
-                            Text(if (links.size == 1) "1 note links here" else "${links.size} notes link here", style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
-                            links.forEach { l -> ListRow(l.note.title, l.excerpt, false) { flush(); onOpen(l.note.path) } }
-                        }
+                        linksHere()
                     }
                 }
             }
@@ -742,16 +767,6 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
             "${stats.label}   $state   F1 for keyboard shortcuts",
             style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
-    }
-}
-
-/** Shows where the words being looked for are, with the one you're at standing out. */
-private class FoundMarks(private val found: List<IntRange>, private val at: Int, private val some: Color, private val current: Color) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (found.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
-        val marked = AnnotatedString.Builder(text)
-        found.forEachIndexed { i, m -> if (m.last < text.length) marked.addStyle(SpanStyle(background = if (i == at) current else some), m.first, m.last + 1) }
-        return TransformedText(marked.toAnnotatedString(), OffsetMapping.Identity)
     }
 }
 

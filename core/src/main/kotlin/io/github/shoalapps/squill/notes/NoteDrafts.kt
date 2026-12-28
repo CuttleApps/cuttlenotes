@@ -53,6 +53,9 @@ class NoteDrafts(private val vault: Vault) {
         return at
     }
 
+    /** Where the note that was at [path] is after any moves made here. */
+    @Synchronized fun now(path: String): String = follow(path)
+
     /**
      * Writes what's waiting for [path]. If that throws, the words are still waiting. [onWritten] hears
      * first, before the draft goes, so nobody can catch neither the draft nor the new note.

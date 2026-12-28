@@ -54,8 +54,9 @@ class DeckFlowTest {
     private fun saved(path: String = "Presentation.deck") = Deck.parse(File(root, path).readText())
     private fun waitFor(check: () -> Boolean) = rule.waitUntil(8000, check)
     private fun open() {
-        rule.onNodeWithContentDescription("New").performClick()
-        rule.onNodeWithText("New presentation").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Make something else").performClick()
+        rule.onNodeWithText("Presentation").performClick()
         rule.waitUntilExactlyOneExists(hasContentDescription("Slide 1 of 1", substring = true), 8000)
     }
 

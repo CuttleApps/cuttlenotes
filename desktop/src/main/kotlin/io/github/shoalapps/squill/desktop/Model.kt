@@ -20,6 +20,7 @@ import io.github.shoalapps.squill.notes.Markdown
 import io.github.shoalapps.squill.notes.Note
 import io.github.shoalapps.squill.notes.NoteDrafts
 import io.github.shoalapps.squill.notes.NoteInfo
+import io.github.shoalapps.squill.notes.NoteTitle
 import io.github.shoalapps.squill.notes.NoteHistory
 import io.github.shoalapps.squill.notes.NoteFile
 import io.github.shoalapps.squill.notes.PasswordKey
@@ -308,6 +309,34 @@ class Model(val root: File, private val hosting: Boolean = true, private val dev
 
     fun create(folder: String, name: String, body: String = "", onDone: (Note) -> Unit = {}) = act(onDone) { vault.create(folder, name, body).also { drafts.appeared(it.path) } }
 
+    /** Notes made since the app was opened, which go again if they're left empty, and the ones that did. */
+    private val fresh = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val emptied = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** A note with no name yet: it's named from its first words when it's closed. */
+    fun start(folder: String, body: String = "", onDone: (Note) -> Unit) = act(onDone) {
+        vault.create(folder, NoteTitle.NONE, body).also { drafts.appeared(it.path); fresh += it.path; emptied -= it.path }
+    }
+
+    private val _moved = MutableStateFlow<Pair<String, String?>?>(null)
+    /** A note that was just given its name, as where it was and where it is. The second is null if it was empty and went. */
+    val moved: StateFlow<Pair<String, String?>?> = _moved.asStateFlow()
+    fun clearMoved() { _moved.value = null }
+
+    /** Names a note that's being closed, or takes it away again if it was only just made and nothing was written. */
+    fun finish(path: String, typed: String?, written: Boolean) = act<String?>({ now -> if (now != path) _moved.value = path to now }) {
+        // Locked again already, or its last words are still waiting for the disk: it keeps the name it has.
+        if ((keyFile.exists() && vault.cipher == null) || drafts.pending(path) != null) path
+        else vault.finish(path, typed, written, path in fresh).also { now ->
+            if (now == path) return@also
+            fresh -= path
+            if (now == null) { drafts.deleted(path); emptied += path } else { drafts.moved(path, now); fresh += now }
+        }
+    }
+
+    /** Where a note is by now, as closing it may just have given it a name. */
+    private fun where(path: String) = if (vault.exists(path)) path else drafts.now(path)
+
     /** Today's note, made if it isn't there yet. The phone keeps its own in the same place. */
     fun today(onDone: (Note) -> Unit) = act(onDone) {
         vault.dayNote("Daily").also { drafts.appeared(it.path) }
@@ -354,22 +383,26 @@ class Model(val root: File, private val hosting: Boolean = true, private val dev
 
     /** Does something to each of several items. One that can't be done doesn't stop the rest, but it is mentioned. */
     private fun <T : Any> each(paths: Collection<String>, onDone: (List<T>) -> Unit = {}, block: (String) -> T) = act(onDone) {
-        paths.mapNotNull { runCatching { block(it) }.getOrNull() }.also {
-            val missed = paths.size - it.size
+        // An empty note that went as it was closed isn't one that couldn't be done.
+        val there = paths.filter { it !in emptied || vault.exists(it) }
+        there.mapNotNull { runCatching { block(it) }.getOrNull() }.also {
+            val missed = there.size - it.size
             if (missed > 0) _problem.value = if (missed == 1) "One item couldn't be changed" else "$missed items couldn't be changed"
         }
     }
 
     /** Hands back where each one is in the trash, for [restoreAll]. */
-    fun trashAll(paths: Collection<String>, onDone: (List<String>) -> Unit = {}) = each(paths, onDone) { path ->
+    fun trashAll(paths: Collection<String>, onDone: (List<String>) -> Unit = {}) = each(paths, onDone) { chosen ->
+        val path = where(chosen)
         // Words that couldn't be saved would be lost with it.
         if (drafts.pending(path) != null) throw VaultException("\"${titleOf(path)}\" has words that aren't saved yet")
         vault.trash(path).also { drafts.deleted(path) }
     }
     fun restoreAll(trashed: Collection<String>) = each<Note>(trashed) { path -> vault.restore(path).also { drafts.appeared(it.path) } }
     /** Hands back where each one was and is now. */
-    fun moveAll(paths: Collection<String>, folder: String, onDone: (Map<String, String>) -> Unit = {}) = each<Pair<String, String>>(paths, { onDone(it.toMap()) }) { path ->
-        path to vault.moveItem(path, folder).also { drafts.moved(path, it) }
+    fun moveAll(paths: Collection<String>, folder: String, onDone: (Map<String, String>) -> Unit = {}) = each<Pair<String, String>>(paths, { onDone(it.toMap()) }) { chosen ->
+        val path = where(chosen)
+        chosen to vault.moveItem(path, folder).also { drafts.moved(path, it) }
     }
     /** Words that couldn't be saved yet would be lost if their folder went. */
     private fun allSaved(folder: String) {

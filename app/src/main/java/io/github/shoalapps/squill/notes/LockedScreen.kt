@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -222,10 +224,12 @@ fun LockedScreen(vm: NotesViewModel, moveIn: String?, onMoved: () -> Unit, onBac
 private fun LockedEditor(note: LockedNote, vm: NotesViewModel, onClose: () -> Unit, onMovedOut: () -> Unit) {
     var id by remember { mutableStateOf(note.id) }
     var title by remember { mutableStateOf(note.title) }
-    var body by remember { mutableStateOf(note.body) }
-    var reading by remember { mutableStateOf(note.id.isNotEmpty()) }
+    val words = remember { TextFieldState(note.body) }
+    val body = words.text.toString()
+    var reading by remember { mutableStateOf(LiveText.betterRead(note.body)) }
     var menu by remember { mutableStateOf(false) }
     fun save(then: () -> Unit = {}) {
+        val body = words.text.toString()
         if (title.isBlank() && body.isBlank() && id.isEmpty()) { then(); return }
         vm.saveLocked(id, title, body) { id = it.id; then() }
     }
@@ -249,8 +253,8 @@ private fun LockedEditor(note: LockedNote, vm: NotesViewModel, onClose: () -> Un
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(title, { title = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (reading) MarkdownView(body, MarkdownActions(onNote = {}, onUrl = {}, onTag = {}, onTask = { line -> body = Markdown.toggleTask(body, line) }), { false }, Modifier.fillMaxWidth())
-            else OutlinedTextField(body, { body = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Locked note text" }, minLines = 10)
+            if (reading) MarkdownView(body, MarkdownActions(onNote = {}, onUrl = {}, onTag = {}, onTask = { line -> val next = Markdown.toggleTask(body, line); words.edit { replace(0, length, next) } }), { false }, Modifier.fillMaxWidth())
+            else LiveField(words, "Locked note text", Modifier.fillMaxWidth().heightIn(min = 280.dp).padding(horizontal = 4.dp))
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -48,6 +49,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +104,7 @@ private sealed interface Ask {
     data class Move(val paths: Set<String>, val current: String) : Ask
     data object Sort : Ask
     data object Template : Ask
+    data object Make : Ask
 }
 
 @Composable
@@ -117,13 +120,13 @@ fun NotesScreen(
     onTrash: () -> Unit,
     onSettings: () -> Unit,
     onLocked: () -> Unit = {},
+    onGraph: () -> Unit = {},
 ) {
     val library by vm.library.collectAsState()
     val problem by vm.problem.collectAsState()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
-    var newMenu by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     // The paths of everything selected. Holding a card starts it, and it ends when nothing is left.
     var chosen by rememberSaveable(folder, tag, saver = pathsSaver) { mutableStateOf(emptySet<String>()) }
@@ -200,6 +203,9 @@ fun NotesScreen(
             else offerUndo("$name moved to the trash") { vm.restoreAll(binned) { grid.requestScrollToItem(0) } }
         }
     }
+    // Something deleted from its own screen is offered back here, where it would be.
+    val binned by vm.binned.collectAsState()
+    LaunchedEffect(binned) { binned?.let { gone -> vm.clearBinned(); offerUndo("Moved to the trash") { vm.restoreAll(listOf(gone)) } } }
     if (selecting) BackHandler { chosen = emptySet() }
     val pinned = shown.filter { it.note.pinned }
     val others = shown.filterNot { it.note.pinned }
@@ -251,16 +257,15 @@ fun NotesScreen(
                         if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear search") }
                     } else {
                         if (tag != null || folder.isNotEmpty()) IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, contentDescription = "Search") }
-                        IconButton(onClick = { vm.today { onOpen(it.path) } }) { Icon(painterResource(R.drawable.ic_today), contentDescription = "Today's note") }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                             DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem({ Text("Open a file") }, onClick = { menu = false; runCatching { importOffice.launch(arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "image/*", "application/zip", "application/octet-stream")) } })
-                                DropdownMenuItem({ Text("New folder") }, onClick = { menu = false; ask = Ask.NewFolder }, leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) })
-                                DropdownMenuItem({ Text("Sort notes") }, onClick = { menu = false; ask = Ask.Sort })
+                                DropdownMenuItem({ Text("Make something else") }, onClick = { menu = false; ask = Ask.Make }, leadingIcon = { Icon(Icons.Default.Add, null) })
+                                DropdownMenuItem({ Text("Sort notes") }, onClick = { menu = false; ask = Ask.Sort }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) })
+                                DropdownMenuItem({ Text("Graph of links") }, onClick = { menu = false; onGraph() }, leadingIcon = { Icon(painterResource(R.drawable.ic_graph), null) })
                                 DropdownMenuItem({ Text("Locked notes") }, onClick = { menu = false; onLocked() }, leadingIcon = { Icon(painterResource(R.drawable.ic_lock), null) })
                                 val trashed = library.trash.size
-                                DropdownMenuItem({ Text(if (trashed == 0) "Trash" else "Trash ($trashed)") }, onClick = { menu = false; onTrash() })
+                                DropdownMenuItem({ Text(if (trashed == 0) "Trash" else "Trash ($trashed)") }, onClick = { menu = false; onTrash() }, leadingIcon = { Icon(Icons.Default.Delete, null) })
                                 DropdownMenuItem({ Text("Settings") }, onClick = { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Default.Settings, null) })
                             }
                         }
@@ -269,22 +274,18 @@ fun NotesScreen(
             )
         },
         floatingActionButton = {
-            if (!selecting) Box {
+            if (!selecting) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FloatingActionButton(
+                    onClick = { vm.start(folder, "- [ ] ") { onOpen(it.path) } },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) { Icon(painterResource(R.drawable.ic_checklist), contentDescription = "New checklist") }
                 ExtendedFloatingActionButton(
-                    onClick = { newMenu = true },
+                    onClick = { vm.start(folder) { onOpen(it.path) } },
                     // The button's own label is hidden from screen readers, so name it for them.
-                    modifier = Modifier.semantics { contentDescription = "New" },
+                    modifier = Modifier.semantics { contentDescription = "New note" },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("New") },
+                    text = { Text("New note") },
                 )
-                DropdownMenu(newMenu, { newMenu = false }) {
-                    DropdownMenuItem({ Text("New note") }, onClick = { newMenu = false; vm.create(folder, "Untitled") { onOpen(it.path) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_note), null) })
-                    DropdownMenuItem({ Text("From a template") }, onClick = { newMenu = false; ask = Ask.Template }, leadingIcon = { Icon(painterResource(R.drawable.ic_note), null) })
-                    DropdownMenuItem({ Text("New checklist") }, onClick = { newMenu = false; vm.create(folder, "Checklist", "- [ ] ") { onOpen(it.path) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_checklist), null) })
-                    DropdownMenuItem({ Text("New drawing") }, onClick = { newMenu = false; vm.createSketch(folder, "Drawing") { onOpen(it) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_brush), null) })
-                    DropdownMenuItem({ Text("New painting") }, onClick = { newMenu = false; vm.createPainting(folder, "Painting") { onOpen(it) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_palette), null) })
-                    DropdownMenuItem({ Text("New presentation") }, onClick = { newMenu = false; vm.createDeck(folder, "Presentation") { onOpen(it) } }, leadingIcon = { Icon(painterResource(R.drawable.ic_slides), null) })
-                }
             }
         },
     ) { padding ->
@@ -304,7 +305,7 @@ fun NotesScreen(
             }
             if (searching && query.isBlank()) item(span = StaggeredGridItemSpan.FullLine, key = "search help") {
                 Text(
-                    "Narrow it down with tag:work, folder:Ideas, title:boats, is:todo or is:pinned. Put \"quotes\" round words to keep them together, and a minus in front to leave something out.",
+                    "Type any word you remember. To narrow it down, try tag:work, folder:Ideas, title:boats, is:todo or is:pinned. Put \"quotes\" round words to keep them together, and a minus in front to leave something out.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp),
                 )
             }
@@ -399,6 +400,18 @@ fun NotesScreen(
     }
 
     when (val a = ask) {
+        Ask.Make -> MakeDialog(onDismiss = { ask = null }) { what ->
+            ask = null
+            when (what) {
+                Make.FOLDER -> ask = Ask.NewFolder
+                Make.TODAY -> vm.today { onOpen(it.path) }
+                Make.TEMPLATE -> ask = Ask.Template
+                Make.DRAWING -> vm.createSketch(folder, "Drawing") { onOpen(it) }
+                Make.PAINTING -> vm.createPainting(folder, "Painting") { onOpen(it) }
+                Make.PRESENTATION -> vm.createDeck(folder, "Presentation") { onOpen(it) }
+                Make.FILE -> runCatching { importOffice.launch(arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "image/*", "application/zip", "application/octet-stream")) }
+            }
+        }
         Ask.NewFolder -> NameDialog("New folder", "", onDismiss = { ask = null }) { vm.createFolder(folder, it); ask = null }
         is Ask.RenameFolder -> NameDialog("Rename folder", a.path.substringAfterLast('/'), onDismiss = { ask = null }) { vm.renameFolder(a.path, it); ask = null }
         is Ask.RenameNote -> NameDialog("Rename note", a.note.title, onDismiss = { ask = null }) { vm.move(a.note.path, a.note.folder, it); ask = null; chosen = emptySet() }
@@ -442,6 +455,32 @@ private fun TemplateDialog(templates: List<NoteInfo>, onDismiss: () -> Unit, onP
     },
     confirmButton = { if (templates.isEmpty()) TextButton(onClick = onStarter) { Text("Make a first template") } else TextButton(onClick = onDismiss) { Text("Cancel") } },
     dismissButton = if (templates.isEmpty()) ({ TextButton(onClick = onDismiss) { Text("Cancel") } }) else null,
+)
+
+private enum class Make(val label: String, val icon: Int) {
+    FOLDER("Folder", R.drawable.ic_folder), TODAY("Today's note", R.drawable.ic_today), TEMPLATE("Note from a template", R.drawable.ic_note),
+    DRAWING("Drawing", R.drawable.ic_brush), PAINTING("Painting", R.drawable.ic_palette), PRESENTATION("Presentation", R.drawable.ic_slides), FILE("Open a file", R.drawable.ic_save),
+}
+
+/** Everything that can be made besides a note and a checklist, which have buttons of their own. */
+@Composable
+private fun MakeDialog(onDismiss: () -> Unit, onPick: (Make) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Make something else") },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Make.entries.forEach { m ->
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).combinedClickable { onPick(m) }.heightIn(min = 52.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Icon(painterResource(m.icon), null, tint = MaterialTheme.colorScheme.primary)
+                    Text(m.label, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 )
 
 private val pathsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.MutableState<Set<String>>, String>(
@@ -531,7 +570,8 @@ private fun NoteCard(
     val colour = NoteColours.background(note.colour)
     // While searching, the part that was found says more than the start of the note.
     val found = remember(info, search) { search.snippet(note.body) }
-    val excerpt = found ?: info.excerpt
+    // A note named after its first line doesn't need to say it twice.
+    val excerpt = found ?: NoteTitle.rest(info.excerpt, note.title)
     val tasks = remember(info, found) { if (found != null || info.tasks == 0) emptyList() else WidgetLines.parse(note.body).filter { it.checked != null }.take(CARD_TASKS) }
     Box {
         Card(

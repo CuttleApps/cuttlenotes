@@ -3,6 +3,7 @@ package io.github.shoalapps.squill
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -71,7 +72,8 @@ class GraphFlowTest {
     }
 
     @Test fun droppingANoteOnAnotherLinksThem() {
-        rule.onNodeWithText("Graph").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Graph of links").performClick()
         rule.waitUntilExactlyOneExists(hasContentDescription("Graph of 2 notes", substring = true), 8000)
         rule.waitForIdle()
         val (from, to) = dots().also { assertEquals(2, it.size) }
