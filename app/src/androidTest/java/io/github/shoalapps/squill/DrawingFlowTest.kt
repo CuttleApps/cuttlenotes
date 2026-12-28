@@ -49,8 +49,9 @@ class DrawingFlowTest {
     private fun waitFor(check: () -> Boolean) = rule.waitUntil(8000, check)
     private fun saved(path: String = "Drawing.svg") = Sketch.parse(File(root, path).readText())
     private fun open() {
-        rule.onNodeWithContentDescription("New").performClick()
-        rule.onNodeWithText("New drawing").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Make something else").performClick()
+        rule.onNodeWithText("Drawing").performClick()
         rule.waitUntilExactlyOneExists(hasContentDescription("Drawing canvas with 0 strokes"), 8000)
     }
     private fun canvas() = rule.onNode(androidx.compose.ui.test.hasContentDescription("Drawing canvas", substring = true))

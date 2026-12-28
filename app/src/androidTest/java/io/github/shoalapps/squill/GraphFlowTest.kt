@@ -71,7 +71,8 @@ class GraphFlowTest {
     }
 
     @Test fun droppingANoteOnAnotherLinksThem() {
-        rule.onNodeWithText("Graph").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Graph of links").performClick()
         rule.waitUntilExactlyOneExists(hasContentDescription("Graph of 2 notes", substring = true), 8000)
         rule.waitForIdle()
         val (from, to) = dots().also { assertEquals(2, it.size) }

@@ -54,24 +54,23 @@ class NotesFlowTest {
     private fun waitFor(check: () -> Boolean) = rule.waitUntil(8000, check)
 
     @Test fun aNewNoteIsWrittenToAFileAsYouType() {
-        rule.onNodeWithContentDescription("New").performClick()
-        rule.onNodeWithText("New note").performClick()
+        rule.onNodeWithContentDescription("New note").performClick()
         waitDescription("Note text")
         rule.onNodeWithContentDescription("Note text").performTextInput("Buy **ink**")
         waitFor { File(root, "Untitled.md").takeIf { it.exists() }?.readText() == "Buy **ink**" }
         rule.onNodeWithContentDescription("Back").performClick()
-        waitText("Untitled")
-        rule.onNodeWithText("Buy ink").assertExists()
+        // It's named after its first words.
+        waitText("Buy ink")
+        waitFor { File(root, "Buy ink.md").takeIf { it.exists() }?.readText() == "Buy **ink**" }
     }
 
     @Test fun leavingStraightAwayStillSavesEverything() {
-        rule.onNodeWithContentDescription("New").performClick()
-        rule.onNodeWithText("New note").performClick()
+        rule.onNodeWithContentDescription("New note").performClick()
         waitDescription("Note text")
         rule.onNodeWithContentDescription("Note text").performTextInput("typed then gone")
         rule.onNodeWithContentDescription("Back").performClick()
-        waitText("Untitled")
-        assertEquals("typed then gone", File(root, "Untitled.md").readText())
+        waitText("typed then gone")
+        assertEquals("typed then gone", File(root, "typed then gone.md").readText())
     }
 
     @Test fun renamingANoteUpdatesLinksToIt() {
@@ -83,6 +82,7 @@ class NotesFlowTest {
         waitDescription("Note name")
         rule.onNodeWithContentDescription("Note name").performTextInput("New ")
         rule.onNodeWithContentDescription("Note name").performImeAction()
+        rule.onNodeWithContentDescription("Back").performClick()
         waitFor { File(root, "New Target.md").exists() }
         waitFor { File(root, "Fan.md").readText() == "see [[New Target]]" }
         assertFalse(File(root, "Target.md").exists())
@@ -100,14 +100,15 @@ class NotesFlowTest {
     }
 
     @Test fun tickingABoxInReadingViewChangesTheFile() {
-        vault.create("", "Shopping", "- [ ] Milk\n- [x] Eggs\n")
+        // A note with a link in it opens for reading.
+        vault.create("", "Shopping", "- [ ] Milk\n- [x] Eggs\n\nsee [[Shops]]\n")
         refresh()
         waitText("Shopping")
         rule.onNodeWithText("Shopping").performClick()
         waitText("Milk")
         rule.runOnUiThread { }
         rule.onAllNodes(androidx.compose.ui.test.isToggleable())[0].performClick()
-        waitFor { File(root, "Shopping.md").readText() == "- [x] Milk\n- [x] Eggs\n" }
+        waitFor { File(root, "Shopping.md").readText() == "- [x] Milk\n- [x] Eggs\n\nsee [[Shops]]\n" }
     }
 
     @Test fun tickingABoxOnACardChangesTheFileWithoutOpeningIt() {
@@ -139,8 +140,7 @@ class NotesFlowTest {
         waitText("Boats")
         rule.onNodeWithText("Boats").performClick()
         waitText("Sails")
-        rule.onNodeWithContentDescription("New").performClick()
-        rule.onNodeWithText("New note").performClick()
+        rule.onNodeWithContentDescription("New note").performClick()
         waitDescription("Note text")
         assertTrue(File(root, "Boats/Untitled.md").exists())
     }
@@ -169,7 +169,8 @@ class NotesFlowTest {
         vault.create("", "A", "[[B]]")
         vault.create("", "B", "")
         refresh()
-        rule.onNodeWithText("Graph").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Graph of links").performClick()
         waitDescription("Graph of 2 notes and 1 links")
         rule.onNodeWithText("Notes").performClick()
         waitText("A")
