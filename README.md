@@ -1,99 +1,87 @@
-<p align="center"><img src="icon.svg" alt="" width="160"></p>
-<h1 align="center">CuttleNotes</h1>
-<p align="center">Formerly Squill. Part of Cuttle Apps.</p>
+<a href="https://shoalapps.github.io/"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/assets/readme/squill-dark.svg">
+  <img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/assets/readme/squill.svg" alt="CuttleNotes" width="100%">
+</picture></a>
 
-Notes, links and reminders, as ordinary files on your phone. A Material You notes app for Android.
+CuttleNotes is a notes app for Android that keeps everything as ordinary files. You can draw, paint, edit slides and set
+reminders in it too. It's one of the [Cuttle Apps](https://shoalapps.github.io), and it used to be called Squill.
+
+<p>
+  <img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/shots/squill-notes.webp" alt="Notes as coloured cards" width="32%">
+  <img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/shots/squill-note.webp" alt="A note with headings, tick boxes and links" width="32%">
+  <img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/shots/squill-graph.webp" alt="The graph of linked notes" width="32%">
+</p>
+
+## Install
+
+Download `CuttleNotes.apk` from the [latest release](../../releases/latest) and open it on your phone. You need Android 8 or newer.
+
+You can also get it through [Obtainium](https://obtainium.imranr.dev):
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.shoalapps.squill%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FShoalApps%2Fsquill%22%2C%22author%22%3A%22Cuttle%20Apps%22%2C%22name%22%3A%22CuttleNotes%22%2C%22additionalSettings%22%3A%22%7B%5C%22verifyLatestTag%5C%22%3Atrue%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22build%20%5C%5C%5C%5Cd%2B%24%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5ECuttleNotes%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22build-%28%5C%5C%5C%5Cd%2B%29%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%220.1.%241%5C%22%7D%22%7D"><img src="https://raw.githubusercontent.com/ShoalApps/shoalapps.github.io/main/assets/readme/obtainium.png" alt="Get CuttleNotes on Obtainium" height="48"></a>
+
+There's a [version for Linux, Windows and Mac](../../releases/tag/desktop-latest) as well.
 
 ## Notes
 
-- Notes are plain Markdown files in folders, so they're yours: back them up as a zip that any Markdown app can open
-- Link notes with `[[double brackets]]`, follow them, see what links back, and watch it all join up in the graph
-- Rename or move a note and every link to it is updated
-- Pin a note or checklist to your home screen and tick things off right there. Locked notes stay hidden
-- Keep-style cards: pins, colours, checklists you can tick right on the card, tags and search across everything
-- Search with `tag:`, `folder:`, `title:`, `is:todo`, `is:pinned`, "exact words" and a minus to leave things out, and sort by date or name
-- Find and replace in a note, an outline of its headings, word counts, callouts and ==highlights==
-- Reading and writing views, a formatting bar, undo and redo, tables and code blocks
-- Templates: any note in the `Templates` folder can start a new one, with `{{date}}`, `{{day}}`, `{{time}}` and `{{title}}` filled in. One called `Today` starts each new day's note
-- A note for today, a trash you can restore from, and two panes on a tablet
-- Import a folder of Markdown files, such as an Obsidian vault, keeping its subfolders
-- Share text from any app to make a note of it
-- Opens fast however many notes you have: 10,000 notes open in under half a second once indexed, on the test device
-- Long-press the icon to jump straight to a new note, checklist, drawing or today's note
-- Version history: recover an earlier version of a note, even after reopening or after a sync replaced it. Kept for 30 days, on this device, and encrypted if your notes are
+- Markdown files in folders, which other Markdown apps can open
+- `[[Links]]` between notes, with backlinks and a graph. Renaming a note updates the links to it
+- Cards with colours, tags, pins and checklists, and a widget to tick things off
+- Search with `tag:`, `folder:`, `title:`, `is:todo` and `is:pinned`
+- Templates, a note for today, find and replace, tables and code blocks
+- Older versions kept for 30 days, and a trash
+- Imports from Obsidian, Google Keep, Evernote and Notion
 
-## Private by choice
+Any note in the `Templates` folder can start a new one. `{{date}}`, `{{day}}`, `{{time}}` and `{{title}}` get filled in, and a
+template called `Today` starts each day's note.
 
-- **Coulter's tour** shows what each part of CuttleNotes does on first run, and again from Settings.
-- **Where notes live**: private to CuttleNotes, or `Documents/CuttleNotes` as ordinary files other apps can open. If you already keep them in `Documents/Squill`, they stay there. Settings moves everything, and only removes the originals once it has all arrived.
-- **Encrypt all notes**: AES-256-GCM under a password that's never stored. CuttleNotes asks for it when it opens and locks after five minutes away. File names stay visible, and backups aren't encrypted. The computer can encrypt its folder too, under its own password, in Devices. Reminders on the phone stay unencrypted, in private storage, so they can still ring while notes are locked.
-- **Locked notes**: a separate encrypted vault with its own password, names included. It stays out of the list, search, graph and sync, and locks when you leave.
-- **Forgetting a password loses those notes for good.** There's no recovery.
-- **A living graph**: every note is a little cuttlefish and every link a tentacle. Drag one note onto another to link them, or tap Cut links and swipe across a tentacle to unlink them. Both have Undo.
-- **Selecting**: hold a note, drawing, painting or presentation, then select more or all of them to delete, move, pin, colour or share together. On the computer, Ctrl+click (Cmd+click on a Mac) or Shift+click in the list to delete, move or pin several.
-- **Open with CuttleNotes**: pictures open as paintings, and `.md`, `.docx`, `.pptx`, `.ora` and `.kra` files come in too. Formats Android can't decode, such as SVG and most TIFF, are refused with a message.
+## Drawing and painting
 
-## Drawing
+Drawings are SVG files. There's a pen, marker and highlighter, with pressure where the pen has it, and shapes that tidy
+themselves if you hold still. Once you've used a pen, your fingers move the page instead of drawing.
 
-- Low-latency ink with pen, marker and highlighter, with pressure where the pen has it
-- Palm rejection: once a pen has been used, fingers move around instead of drawing. A pen's eraser end and barrel button erase
-- Lines, arrows, boxes, circles and text. Select, move, duplicate and delete. Undo and redo. Plain, lined, grid and dotted paper
-- Hold the pen still at the end of a stroke to tidy it into a clean line, circle, box or other straight-sided shape
-- Drawings are ordinary SVG pictures you can open anywhere, can sit inside a note, and save as PNG, with or without the paper
-
-## Painting
-
-A layered painting studio with Simple, Advanced and Focus modes, inspired by Krita.
-
-- Layer groups with nested ordering, isolated or pass-through blending, opacity and clipping
-- Layers with 26 blend modes, opacity, transparency lock and clipping, merged, duplicated and reordered as you like
-- A stamp brush engine with 19 presets, from ink and pencil to watercolour, smudge and blur, and controls for flow, hardness, spacing, scatter, jitter, nib shape and stabilising, with pressure and tilt
-- Save your own brushes, star favourites and keep colour palettes. Your last brush and colour are waiting next time
-- Rulers, parallel guides and 1, 2 and 3-point perspective that brush strokes follow
-- Selections by box, oval, lasso and magic wand, which limit painting, fills and filters
-- Fill, gradients, shapes, text, transform, crop, and left-right, up-down and radial symmetry
-- 17 filters, a colour picker with palette and recent colours, and a view you can pan, pinch and turn
-- Saves as OpenRaster (.ora), the open layered format Krita can open, and as PNG and JPEG. Opens pictures, and a Krita file's flattened image
-
-Not everything in Krita is here: there are no filter masks, vector layers, animation timeline, CMYK or high bit-depth colour, or plugins.
+The painting studio has layers and groups, 26 blend modes, 19 brushes, selections, filters, rulers and perspective guides. It saves
+as OpenRaster, which Krita can open. It doesn't have filter masks, vector layers, animation, CMYK or plugins.
 
 ## Documents and slides
 
-- Save any note as Word (.docx) or PDF, and open Word files as notes
-- Bring in your Google Keep notes from a Google Takeout zip, with checklists, labels and photos. No Google account is linked, and importing twice adds nothing twice
-- Bring in Evernote notebooks from .enex exports too, with formatting, checklists, tags and pictures
-- Bring in Notion exports (Markdown & CSV), keeping pages in folders, with links between them working
-- Presentations you can really edit on a phone: drag, resize and restyle text, boxes, circles, lines and pictures, with speaker notes
-- Slide layouts, colour themes, and guides that line things up as you drag
-- Reveal things click by click when presenting, with undo and redo throughout
-- Open and save PowerPoint (.pptx). What's on the slide travels; reveal steps stay in CuttleNotes, and imported animations and master slides don't come across
-
-## Sync and your computer
-
-- [CuttleNotes for Linux, Windows and Mac](../../releases/tag/desktop-latest) keeps your notes as ordinary files in a folder, `CuttleNotes` in your home folder unless you had a `Squill` one or choose another, so other Markdown apps can open it too
-- Write and read notes there with a live preview, backlinks, the graph, tags and search. Draw there with a mouse or tablet, with an eraser, selection, and undo. Edit slide text, speaker notes and order too. Paint there too, with brushes, an eraser, layers and blend modes, though the advanced painting tools are on the phone, and a painting with anything the computer can't keep, such as filter masks, opens read-only. The layout of slides is edited on your phone
-- Notes are suggested as you type a `[[link]]`, and folders can be renamed or deleted from the ⋯ beside them
-- On the computer, Ctrl+P (Cmd+P on a Mac) goes to any note or command and F1 lists every shortcut. There's a trash, find in a note, and export to Word or a web page
-- If a save fails on the computer, your words are held and tried again, and it warns you before closing
-- Pair your phone with a one-time code. They then sync directly over your own network, encrypted, with no account and no cloud
-- If both change the same note before syncing, both versions are kept. Deletions go to the trash on the other device. Reminders sync too, and only the phone rings
+- Notes can be saved as Word or PDF, and Word files open as notes
+- Presentations open and save as PowerPoint, and you can edit text, shapes, pictures and speaker notes on a phone
+- Reveal steps stay in CuttleNotes. Animations and master slides from PowerPoint don't come across
 
 ## Reminders
 
-- One-off, daily, weekday, weekly, monthly and yearly reminders that ring at the exact minute, even in Doze
-- Repeat every few days, weeks, months or years, or only on chosen days. An older CuttleNotes synced with this one rings on the plain repeat instead
-- Type "call mum tomorrow 5pm" and tap to set the time. Search reminders, and undo a tick or a delete
-- Done and Snooze buttons on the notification, with a snooze length you choose
-- Overdue, Today, Tomorrow and Later at a glance, plus one-tap times when you jot something down
-- A home-screen widget showing what's next
-- Share text from any app to make a reminder of it
-- Back up to a file of your choosing and restore it later
-- Anything that came due while your phone was off rings when it starts up again
-- Colours follow your wallpaper on Android 12+
-- No account, no cloud and no tracking: CuttleNotes only ever connects to a computer you've paired it with
+Type something like "call mum tomorrow 5pm" to set one. Reminders can repeat, snooze and show on a widget. If one was due while your phone was
+off, it rings when the phone starts again.
 
-Part of Cuttle Apps, which was called Shoal. Free software under the GPL-3.0.
+## Sync
 
-## Support
+Pair your phone with a computer using a one-time code. They sync over your own network, encrypted, with no account.
+If you change a note in both places first, both versions are kept.
 
-Cuttle Apps are free, open source and have no ads. If you'd like to help them keep going, you can [support them on Liberapay](https://liberapay.com/ShoalApps).
+## Passwords
+
+You can lock single notes in a separate encrypted vault, or encrypt all of them with AES-256-GCM. If you encrypt everything, file names
+stay visible, backups aren't encrypted, and reminders stay readable on the phone so they can still ring.
+
+There's no way to recover a forgotten password, so those notes would be lost.
+
+## AI disclosure
+
+This app was mostly made by AI. Claude, from Anthropic, wrote most of the code, the tests, the release notes and
+this README, and drew the icon. By 28 December 2026 it was credited on 54 of the 55 changes in this repository, not
+counting automatic updates.
+
+[calamityCocoa](https://github.com/calamityCocoa) decides what the app should do. Each release is tested
+automatically on an emulator first, but nobody has read every line of the code, and some features haven't been
+tried on a real phone. If something looks wrong, please [open an issue](../../issues).
+The app has no AI features and doesn't send anything to an AI company.
+
+## Privacy, licence and support
+
+There are no ads, no tracking and no error reports. CuttleNotes only connects to a computer you've paired it with. The
+[privacy policy](https://shoalapps.github.io/privacy.html) covers all the apps. The app is in English only for now.
+
+CuttleNotes is free software under the GNU General Public License, version 3.
+
+If you'd like to give something, there's a [Liberapay page](https://liberapay.com/ShoalApps). It doesn't unlock anything.
