@@ -51,3 +51,16 @@ jobs:
         with:
           name: phone-shots
           path: shots
+      - name: Show the settings screenshots in the log
+        if: always()
+        run: |
+          pip install -q pillow || pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import base64, io
+          from pathlib import Path
+          from PIL import Image
+          for f in sorted(Path("shots").glob("*settings*.png")):
+              i = Image.open(f).convert("RGB"); i.thumbnail((540, 1200))
+              b = io.BytesIO(); i.save(b, "JPEG", quality=70)
+              print("SHOT", f.name, base64.b64encode(b.getvalue()).decode(), flush=True)
+          PY
