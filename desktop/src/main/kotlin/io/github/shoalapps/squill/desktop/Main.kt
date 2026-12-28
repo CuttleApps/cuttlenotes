@@ -345,6 +345,14 @@ private fun NotesPage(
     var next by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(next) { next?.let { it(); next = null } }
     fun afterClosing(paths: Set<String>, then: () -> Unit) { if (open in paths) onOpen(null); next = then }
+    var renaming by remember { mutableStateOf<String?>(null) }
+    renaming?.let { f ->
+        FolderNameDialog(f.substringAfterLast('/'), onDone = { name ->
+            renaming = null
+            val was = open?.takeIf { it.startsWith("$f/") }
+            afterClosing(setOfNotNull(was)) { model.renameFolder(f, name) { to -> if (was != null && nowOpen == null) onOpen(to + was.removePrefix(f)) } }
+        }) { renaming = null }
+    }
     if (moving) MoveDialog(selected.size, library.folders, onPick = { to ->
         moving = false
         val paths = selected
@@ -372,7 +380,9 @@ private fun NotesPage(
             if (folder.isNotEmpty() && !searching) TextButton(onClick = { onFolder(folder.substringBeforeLast('/', "")) }) { Text("← " + folder.substringBeforeLast('/', "All notes").ifEmpty { "All notes" }) }
             LazyColumn(Modifier.weight(1f).watchKeys(keys)) {
                 if (!searching) items(library.folders.filter { it.substringBeforeLast('/', "") == folder }, key = { "f$it" }) { f ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onFolder(f) }.padding(10.dp)) { Text("▸ " + f.substringAfterLast('/'), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    FolderRow(f.substringAfterLast('/'), onOpen = { onFolder(f) }, onRename = { renaming = f }, onDelete = {
+                        afterClosing(setOfNotNull(open?.takeIf { it.startsWith("$f/") })) { model.trashFolder(f) { binned = it } }
+                    })
                 }
                 fun ticked(path: String) = if (selecting) path in selected else null
                 items(notes, key = { it.note.path }) { info ->
@@ -516,6 +526,18 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
         if (now != saved && text.text == saved) { saved = now; text = TextFieldValue(now, TextRange(text.selection.start.coerceAtMost(now.length))) }
     }
     DisposableEffect(path) { onDispose { flush() } }
+    // Notes are only offered while a link is being typed, or moving through old links would keep opening the list.
+    var typing by remember { mutableStateOf(false) }
+    val link = if (typing && text.selection.collapsed) Formatting.openLink(text.text, text.selection.start) else null
+    val choices = remember(link, library) { link?.let { LinkChoice.of(library, it.typed, path) }.orEmpty() }
+    var picked by remember(link) { mutableStateOf(0) }
+    val writer = remember { FocusRequester() }
+    fun choose(choice: LinkChoice) {
+        val e = Formatting.completeLink(text.text, text.selection.start, choice.name)
+        text = TextFieldValue(e.text, TextRange(e.start))
+        typing = false
+        writer.requestFocus()
+    }
     fun format(change: (Edit) -> Edit) {
         val s = text.selection
         val e = change(Edit(text.text, s.min, s.max))
@@ -611,7 +633,7 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
             Command.VIEW -> view = if (view == View.READ) View.WRITE else View.READ
             Command.BOLD -> format { Formatting.wrap(it, "**") }
             Command.ITALIC -> format { Formatting.wrap(it, "*") }
-            Command.LINK -> format { Formatting.wrap(it, "[[", "]]") }
+            Command.LINK -> { format { Formatting.wrap(it, "[[", "]]") }; typing = true }
             Command.SAVE -> flush()
             Command.PIN -> pin()
             Command.HISTORY -> history()
@@ -658,26 +680,36 @@ private fun NoteEditor(model: Model, library: Library, path: String, editor: Ope
             if (view != View.READ) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(writing).padding(16.dp)) {
                     val marks = remember(found, at, c) { FoundMarks(found, at, c.tertiaryContainer, c.primaryContainer) }
-                    BasicTextField(
-                        text, { text = it }, cursorBrush = SolidColor(c.primary), visualTransformation = marks, onTextLayout = { layout = it },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface, fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
-                            if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && text.selection.collapsed) {
-                                when (val change = Formatting.continueList(text.text, text.selection.start)) {
-                                    is Formatting.ListEnter.Continue -> {
-                                        val at = text.selection.start
-                                        val ins = "\n" + change.mark
-                                        text = TextFieldValue(text.text.replaceRange(at, at, ins), TextRange(at + ins.length)); true
-                                    }
-                                    is Formatting.ListEnter.End -> {
-                                        val at = text.selection.start
-                                        text = TextFieldValue(text.text.removeRange(change.lineStart, at), TextRange(change.lineStart)); true
-                                    }
-                                    null -> false
+                    Box {
+                        BasicTextField(
+                            text, { typing = it.text != text.text || (typing && it.selection == text.selection); text = it }, cursorBrush = SolidColor(c.primary), visualTransformation = marks, onTextLayout = { layout = it },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface, fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.fillMaxWidth().focusRequester(writer).onPreviewKeyEvent { e ->
+                                if (choices.isNotEmpty() && e.type == KeyEventType.KeyDown) when (e.key) {
+                                    Key.DirectionDown -> { picked = (picked + 1) % choices.size; return@onPreviewKeyEvent true }
+                                    Key.DirectionUp -> { picked = (picked - 1).mod(choices.size); return@onPreviewKeyEvent true }
+                                    Key.Enter, Key.NumPadEnter, Key.Tab -> { choose(choices[picked.coerceIn(choices.indices)]); return@onPreviewKeyEvent true }
+                                    Key.Escape -> { typing = false; return@onPreviewKeyEvent true }
                                 }
-                            } else false
-                        },
-                    )
+                                if (e.type == KeyEventType.KeyDown && e.key == Key.Enter && text.selection.collapsed) {
+                                    when (val change = Formatting.continueList(text.text, text.selection.start)) {
+                                        is Formatting.ListEnter.Continue -> {
+                                            val at = text.selection.start
+                                            val ins = "\n" + change.mark
+                                            text = TextFieldValue(text.text.replaceRange(at, at, ins), TextRange(at + ins.length)); true
+                                        }
+                                        is Formatting.ListEnter.End -> {
+                                            val at = text.selection.start
+                                            text = TextFieldValue(text.text.removeRange(change.lineStart, at), TextRange(change.lineStart)); true
+                                        }
+                                        null -> false
+                                    }
+                                } else false
+                            },
+                        )
+                        val l = layout
+                        if (choices.isNotEmpty() && l != null) LinkList(choices, picked, l.getCursorRect(text.selection.start.coerceAtMost(l.layoutInput.text.length)), ::choose)
+                    }
                 }
             }
             if (view == View.BOTH) VerticalDivider()

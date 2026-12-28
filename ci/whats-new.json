@@ -1,3 +1,5 @@
 [
-  {"title": "Templates", "body": "Start notes from your own template: press New, then From a template. On a computer, press Template or Ctrl+Shift+N. Any note in the Templates folder is one, and the date, day, time and title fill themselves in. One called Today starts each new day's note."}
+  {"title": "Links finish themselves on computers", "body": "Type [[ and a few letters of a note's name, then pick it with the arrow keys and Enter, or click it."},
+  {"title": "Rename and delete folders on computers", "body": "Press the dots beside a folder. Links to the notes inside keep working, and deleting has Undo."},
+  {"title": "Tidier links on phones", "body": "Using the [[ button and then picking a note no longer leaves extra brackets behind."}
 ]

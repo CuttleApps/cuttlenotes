@@ -45,6 +45,10 @@ data class Library(
 
     fun backlinks(path: String): List<NoteInfo> = linkers[path].orEmpty().sortedBy { it.note.title.lowercase() }
 
+    /** The notes a link being typed in [self] could mean, with names that start that way first. */
+    fun linkChoices(typed: String, self: String): List<String> = notes.filter { it.note.path != self && it.note.title.contains(typed.trim(), ignoreCase = true) }
+        .map { it.note.title }.distinct().sortedBy { !it.startsWith(typed.trim(), ignoreCase = true) }
+
     fun graph(showUnwritten: Boolean) = Graph.of(notes.associate { it.note.path to it.links }, showUnwritten)
 
     /** The drawing an embed means: its full path if that's what it says, or else the one nearest the top with that name. */

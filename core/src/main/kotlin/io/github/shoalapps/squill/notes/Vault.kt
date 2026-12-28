@@ -414,12 +414,11 @@ class Vault(val root: File, historyClock: () -> Long = System::currentTimeMillis
         return to.relativeTo(trash).invariantSeparatorsPath
     }
 
-    /** Puts a folder and everything in it in the trash. */
-    fun trashFolder(path: String) {
+    /** Puts a folder and everything in it in the trash, and says where each thing is there. */
+    fun trashFolder(path: String): List<String> {
         val dir = at(path)
         if (dir == root.canonicalFile) throw VaultException("That isn't a folder you can delete")
-        dir.walkTopDown().filter { it.isFile && !it.name.startsWith(".") }.toList().forEach { trash(relative(it)) }
-        dir.deleteRecursively()
+        return dir.walkTopDown().filter { it.isFile && !it.name.startsWith(".") }.toList().map { trash(relative(it)) }.also { dir.deleteRecursively() }
     }
 
     private fun freeInTrash(path: String): File {

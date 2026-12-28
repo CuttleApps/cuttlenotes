@@ -116,6 +116,18 @@ class FormattingTest {
         assertNull(Formatting.openLink("see [[Bo\nat", 11))
         assertNull(Formatting.openLink("plain", 5))
     }
+
+    @Test fun aLinkIsCompleted() {
+        fun done(before: String, after: String) = Formatting.completeLink(before + after, before.length, "Boats").let { it.text.substring(0, it.start) + "|" + it.text.substring(it.end) }
+        assertEquals("see [[Boats]]| now", done("see [[Bo", " now"))
+        assertEquals("[[Boats]]|", done("[[", "]]"))
+        assertEquals("[[Boats]]| x", done("[[Bo", "ts]] x"))
+        // The words shown in a link's place stay.
+        assertEquals("[[Boats|my boat]]|", Formatting.completeLink("[[Bo|my boat]]", 4, "Boats").let { it.text + "|".takeIf { _ -> it.start == it.text.length } })
+        assertEquals("[[Boats]]| and [[Tea]]", done("[[Bo", " and [[Tea]]"))
+        assertEquals("[[Boats]]|\n]]", done("[[Bo", "\n]]"))
+        assertEquals("plain|", done("plain", ""))
+    }
 }
 
 class LinksTest {

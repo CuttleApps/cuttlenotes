@@ -72,6 +72,7 @@ Not everything in Krita is here: there are no filter masks, vector layers, anima
 
 - [CuttleNotes for Linux, Windows and Mac](../../releases/tag/desktop-latest) keeps your notes as ordinary files in a folder, `CuttleNotes` in your home folder unless you had a `Squill` one or choose another, so other Markdown apps can open it too
 - Write and read notes there with a live preview, backlinks, the graph, tags and search. Draw there with a mouse or tablet, with an eraser, selection, and undo. Edit slide text, speaker notes and order too. Paint there too, with brushes, an eraser, layers and blend modes, though the advanced painting tools are on the phone, and a painting with anything the computer can't keep, such as filter masks, opens read-only. The layout of slides is edited on your phone
+- Notes are suggested as you type a `[[link]]`, and folders can be renamed or deleted from the ⋯ beside them
 - On the computer, Ctrl+P (Cmd+P on a Mac) goes to any note or command and F1 lists every shortcut. There's a trash, find in a note, and export to Word or a web page
 - If a save fails on the computer, your words are held and tried again, and it warns you before closing
 - Pair your phone with a one-time code. They then sync directly over your own network, encrypted, with no account and no cloud
