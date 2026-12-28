@@ -208,13 +208,14 @@ fun SettingsScreen(notes: io.github.shoalapps.squill.notes.NotesViewModel, onBac
             Group("Reminders") {
                 add { shapes ->
                     SettingsTile(shapes) {
-                        Text("Snooze for", style = MaterialTheme.typography.bodyLarge)
+                        Text("Minutes to snooze for", style = MaterialTheme.typography.bodyLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Prefs.SNOOZE_CHOICES.forEach { minutes ->
                                 FilterChip(
                                     selected = snooze == minutes,
                                     onClick = { snooze = minutes; Prefs.setSnoozeMinutes(context, minutes) },
-                                    label = { Text("$minutes min") },
+                                    label = { Text("$minutes") },
+                                    modifier = Modifier.semantics { contentDescription = "$minutes minutes" },
                                 )
                             }
                         }
