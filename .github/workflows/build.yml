@@ -48,14 +48,10 @@ jobs:
       - name: Name the files
         run: |
           cp app/build/outputs/apk/release/app-release.apk CuttleNotes.apk
-          # Installed copies of Shoal look for the update under the old name.
-          cp CuttleNotes.apk Squill.apk
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: |
-            CuttleNotes.apk
-            Squill.apk
+          path: CuttleNotes.apk
       - uses: actions/upload-artifact@v7
         with:
           name: release-notes
@@ -82,7 +78,5 @@ jobs:
           name: CuttleNotes build ${{ github.run_number }}
           body_path: release-notes.md
           target_commitish: ${{ github.sha }}
-          files: |
-            CuttleNotes.apk
-            Squill.apk
+          files: CuttleNotes.apk
           make_latest: true
