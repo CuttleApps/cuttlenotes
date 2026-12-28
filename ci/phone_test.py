@@ -238,6 +238,9 @@ def main():
     expect(len(before) >= 5, f"the old version saved its files, got {sorted(before)}")
     done("old version filled in")
 
+    # That reminder is due on the hour, and popping up then it would cover the buttons at the top.
+    shell("settings put global heads_up_notifications_enabled 0")
+
     # Updated in place, as a phone does it.
     adb("install", "-r", new, check=True)
     launch()
@@ -289,7 +292,10 @@ def main():
 
     # A note nobody names takes its first words, and one left empty goes.
     tap("New note")
+    find("Note text")
+    time.sleep(1)
     type_text("water the ferns")
+    find("water the ferns")
     tap("Back")
     find("water the ferns")
     expect("water the ferns" in read("water the ferns.md"), "the note is named after its first words")
