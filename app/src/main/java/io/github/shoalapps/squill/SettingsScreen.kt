@@ -204,7 +204,7 @@ fun SettingsScreen(notes: io.github.shoalapps.squill.notes.NotesViewModel, onBac
                 donateLabel = "Donate",
                 onDonateLabel = "Donate on Liberapay",
                 heartIcon = Icons.Default.Favorite,
-            ) { open(context, "https://liberapay.com/ShoalApps") }
+            ) { open(context, "https://liberapay.com/CuttleApps") }
             Group("Reminders") {
                 add { shapes ->
                     SettingsTile(shapes) {
